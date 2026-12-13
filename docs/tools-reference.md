@@ -7,7 +7,7 @@ description: Generated reference for the MCP tools registered by the server.
 
 > **Generated file.** Do not edit this page by hand. Run `npm run docs:generate` after changing MCP tool registrations.
 
-Generated from the runtime tool registry. Current tool count: **95**.
+Generated from the runtime tool registry. Current tool count: **96**.
 
 ## `add_tracks_by_search`
 
@@ -725,6 +725,18 @@ Read saved tracks with pagination.
 | `provider`                | unknown |      yes | —       |
 | `preferred_connection_id` | unknown |      yes | —       |
 | `read_fallback`           | unknown |      yes | —       |
+
+## `get_server_info`
+
+**Title:** Get server info
+
+**Type:** Read
+
+JamRelay version, supported MCP revisions, active tool profile and this client's capabilities.
+
+**Arguments:**
+
+- None
 
 ## `get_state_diagnostics`
 

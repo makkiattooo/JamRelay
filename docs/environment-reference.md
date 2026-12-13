@@ -30,6 +30,12 @@ description: Generated reference for variables documented in .env.example.
 - **Sensitive:** no
 - **Example/default in `.env.example`:** `PL`
 
+### `SPOTIFY_SEARCH_PAGE_SIZE`
+
+- **Sensitive:** no
+- **Example/default in `.env.example`:** `10`
+- **Notes:** Results per search request: 10 in development mode, up to 50 with extended quota.
+
 ### `SPOTIFY_READ_CONCURRENCY`
 
 - **Sensitive:** no
@@ -100,7 +106,7 @@ description: Generated reference for variables documented in .env.example.
 
 ### `ALTERNATE_TRACK_RESOLVER_TOKEN`
 
-- **Sensitive:** no
+- **Sensitive:** yes
 - **Example/default in `.env.example`:** _empty_
 
 ### `ALTERNATE_TRACK_RESOLVER_TIMEOUT_MS`
@@ -144,6 +150,7 @@ description: Generated reference for variables documented in .env.example.
 
 - **Sensitive:** no
 - **Example/default in `.env.example`:** `essential`
+- **Notes:** Tool profile: all (default) or a smaller one such as essential.
 
 ### `JAMRELAY_DATA_DIR`
 
@@ -219,3 +226,33 @@ description: Generated reference for variables documented in .env.example.
 - **Sensitive:** no
 - **Example/default in `.env.example`:** _empty_
 - **Notes:** CLI-only language preference: pl, en, de, fr, es. Empty uses the saved preference or terminal/system locale (English fallback). Interactive setup asks first and persists the selection. Environment overrides saved settings.
+
+### `JAMRELAY_SAFE_MODE`
+
+- **Sensitive:** no
+- **Example/default in `.env.example`:** `false`
+- **Notes:** Hardening and operations (all optional). Refuse and hide every changing tool.
+
+### `MCP_API_KEY_SCOPE`
+
+- **Sensitive:** no
+- **Example/default in `.env.example`:** `full`
+- **Notes:** Permissions given to MCP_API_KEY on first use: full or read.
+
+### `MCP_ALLOWED_ORIGINS`
+
+- **Sensitive:** no
+- **Example/default in `.env.example`:** _empty_
+- **Notes:** Extra browser origins allowed on /mcp, comma separated.
+
+### `METRICS_TOKEN`
+
+- **Sensitive:** yes
+- **Example/default in `.env.example`:** _empty_
+- **Notes:** Enables GET /metrics for callers sending this value as a bearer token.
+
+### `PLAYLIST_CACHE_MAX_ENTRIES`
+
+- **Sensitive:** no
+- **Example/default in `.env.example`:** `50`
+- **Notes:** Playlist states kept in memory, served only when the provider revision still matches. 0 disables.

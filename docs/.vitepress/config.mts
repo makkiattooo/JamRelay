@@ -11,6 +11,8 @@ const pagesBase = process.env.DOCS_BASE ?? automaticPagesBase;
 const faviconHref = `${pagesBase}favicon.ico`;
 
 export default defineConfig({
+  // Internal audit reports describe weaknesses; they are never part of the public site.
+  srcExclude: ['audit/**'],
   title: 'JamRelay',
   description:
     'Self-hosted music automation through MCP across Spotify, SoundCloud, Apple Music and YouTube.',

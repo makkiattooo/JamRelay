@@ -81,6 +81,14 @@ export const sections: Section[] = [
         label: 'Operations and backups',
       },
       {
+        path: 'upgrading',
+        label: 'Upgrading and recovery',
+      },
+      {
+        path: 'updating',
+        label: 'Automatic updates',
+      },
+      {
         path: 'cli-information',
         label: 'CLI information',
       },
