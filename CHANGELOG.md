@@ -1,5 +1,52 @@
 # Changelog
 
+## 2.0.0 — 2026-12-14
+
+Upgrading from 1.x: read [Upgrading](docs/upgrading.md) first and keep a copy of your data and encryption key.
+
+### Breaking changes
+
+- 20 placeholder tools present up to 1.3.0 were removed; `get_server_info` was added.
+- Overwriting or reordering an existing playlist requires the `playlist.destructive` permission.
+- Playlists holding local files or episodes are not rewritten.
+- `TRUST_PROXY=true` means exactly one proxy hop; invalid `TRUST_PROXY` or `LOG_LEVEL` stops startup.
+- Foreign browser origins are refused on `/mcp`.
+- Connecting a music account requires the owner to sign in.
+- `MCP_OAUTH_CLIENT_ID`, `_SECRET` and `_REDIRECT_URI` are no longer read.
+- `get_job_status` and `list_jobs` no longer return authorization records and can report `ready_to_commit`.
+
+### Data safety
+
+- Fixed playlist rewrites that could empty a playlist, and a cache that could drop newly added tracks.
+- One verified write path: fresh read, snapshot, write, read back, verified rollback.
+- Fixed deduplication, `skip_existing`, statistics and undo.
+
+### Reliability and performance
+
+- Fixed memory growth on every tool call.
+- Faster request authentication; a killed server restarts without a crash loop.
+
+### Security
+
+- Permission checks at the point of writing, `Origin` and proxy validation, locked credential store, cleaned provider text, audit log, safe mode, updated dependencies.
+
+### Updates and operations
+
+- `jamrelay update` and `jamrelay rollback` with signed releases, backup, migration check, health checks and automatic rollback.
+- `jamrelay restore`, `upgrade check`, `config validate`, `tools list`, `audit list`; `/livez`, `/readyz`, optional `/metrics`.
+- Upgrades from 1.0 and 1.1 keep the Spotify account and client authorizations.
+
+### Providers
+
+- Spotify search is paged in tens, as development mode apps require.
+
+### Known limitations
+
+- SoundCloud, YouTube and Apple Music are experimental: tested against simulated services only.
+- MCP clients other than the reference protocol tests have not been verified for this release.
+- Tools declare no output schemas.
+- A rewrite of more than 100 tracks spans several requests; if the process dies midway, restore the safety snapshot.
+
 ## 1.5.9 — 2026-10-20
 
 - Add Codex CLI and Desktop MCP onboarding with safe existing-registration checks, manual configuration guidance and documented verification stages.

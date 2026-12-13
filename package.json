@@ -1,6 +1,6 @@
 {
   "name": "jamrelay",
-  "version": "1.5.9",
+  "version": "2.0.0",
   "description": "Self-hosted provider-neutral MCP server for music automation across multiple providers.",
   "type": "module",
   "license": "AGPL-3.0-only",
@@ -29,18 +29,21 @@
     "docs:sync-translations": "node --import tsx scripts/sync-translation-hashes.ts",
     "prepare": "husky",
     "operator": "node --env-file-if-exists=.env --import tsx src/operator.ts",
+    "release:keygen": "node --import tsx scripts/release.ts keygen",
+    "release:manifest": "node --import tsx scripts/release.ts manifest",
+    "soak": "node --expose-gc --import tsx scripts/soak.ts",
     "smoke:local": "node --import tsx scripts/smoke-local.ts",
     "prepack": "npm run build"
   },
   "dependencies": {
-    "@modelcontextprotocol/node": "2.0.0",
-    "@modelcontextprotocol/server": "2.0.0",
-    "express": "5.2.1",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.5.0",
+    "express": "5.3.0",
     "jsonc-parser": "3.3.1",
     "pino": "9.14.0",
     "proper-lockfile": "4.1.2",
     "semver": "7.8.5",
-    "zod": "4.6.2"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/express": "5.0.3",
@@ -54,7 +57,7 @@
     "tsx": "4.23.13",
     "typescript": "5.9.3",
     "vitepress": "1.6.4",
-    "vitest": "3.2.7"
+    "vitest": "^4.1.12"
   },
   "bin": {
     "jamrelay": "dist/cli.js"
