@@ -5,6 +5,7 @@ import { SpotifyAuth } from './auth.js';
 import { SpotifyApiError, normalizeSpotifyError } from './errors.js';
 import type { Logger } from 'pino';
 import { toolContext } from '../mcp/context.js';
+import { invalidatePlaylistStateCache } from '../playlists/state-reader.js';
 import {
   clearRateLimit,
   getRateLimit,
@@ -72,7 +73,41 @@ export class SpotifyClient {
     }
     return { total: current.total - before.total, by_endpoint: byEndpoint };
   }
+  /**
+   * GET /search returns at most 10 results per request for apps in development
+   * mode (February 2026). Larger pages are assembled here so no caller has to care.
+   */
+  private async search<T>(path: string, init: RequestInit, retry: boolean, pageSize: number) {
+    const url = new URL('https://api.spotify.com/v1' + path);
+    const wanted = Number(url.searchParams.get('limit'));
+    const start = Number(url.searchParams.get('offset') ?? 0);
+    let merged: Record<string, { items: unknown[]; limit?: number; next?: string | null }> | null =
+      null;
+    for (let taken = 0; taken < wanted; taken += pageSize) {
+      url.searchParams.set('limit', String(Math.min(pageSize, wanted - taken)));
+      url.searchParams.set('offset', String(start + taken));
+      const page: any = await this.request('/search?' + url.searchParams, init, retry);
+      if (!merged) merged = page;
+      else
+        for (const [key, value] of Object.entries(page ?? {}) as Array<[string, any]>) {
+          merged[key]?.items.push(...(value?.items ?? []));
+          if (merged[key]) merged[key].next = value?.next;
+        }
+      if (!Object.values<any>(page ?? {}).some((value) => value?.next)) break;
+    }
+    for (const value of Object.values(merged ?? {})) if (value?.items) value.limit = wanted;
+    return merged as T | null;
+  }
   async request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T | null> {
+    const pageSize = Number(process.env.SPOTIFY_SEARCH_PAGE_SIZE ?? 10);
+    if (
+      path.startsWith('/search?') &&
+      Number(new URLSearchParams(path.slice(8)).get('limit')) > pageSize
+    )
+      return this.search<T>(path, init, retry, pageSize);
+    const written = /^\/playlists\/([^/?]+)/.exec(path)?.[1];
+    if (written && (init.method ?? 'GET').toUpperCase() !== 'GET')
+      invalidatePlaylistStateCache(written);
     let retryCount = 0;
     let forcedRefreshPerformed = false;
     let forceRefresh = false;

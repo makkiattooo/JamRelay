@@ -308,6 +308,8 @@ export async function setup(nonInteractive = false, reconfigure = false) {
       throw new Error(
         'Existing encrypted credentials found without their key. Restore TOKEN_ENCRYPTION_KEY from your private backup.',
       );
+    // Only a brand new installation: an existing one keeps the tools its clients know.
+    if (!settings.TOKEN_ENCRYPTION_KEY) settings.JAMRELAY_TOOLSET ||= 'essential';
     settings.TOKEN_ENCRYPTION_KEY ||= randomBytes(32).toString('base64');
     settings.MCP_OAUTH_OWNER_SECRET ||= randomBytes(32).toString('base64url');
     if (

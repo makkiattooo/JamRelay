@@ -78,8 +78,8 @@ it('exposes exactly the required tools through tools/list', async () => {
   );
   const listed = await rpc(handler, { jsonrpc: '2.0', id: 10, method: 'tools/list', params: {} });
   const names = listed.result.tools.map((x: any) => x.name);
-  expect(names).toHaveLength(86);
-  expect(new Set(names).size).toBe(86);
+  expect(names).toHaveLength(87);
+  expect(new Set(names).size).toBe(87);
   expect(names.sort()).toEqual(
     [
       ...REQUIRED_TOOL_NAMES,
@@ -88,6 +88,7 @@ it('exposes exactly the required tools through tools/list', async () => {
       ...PLAYLIST_PERSONALIZATION_TOOL_NAMES,
       'get_connections',
       'get_capabilities',
+      'get_server_info',
       'preview_playlist_import',
       'import_playlist',
       'export_playlist',
@@ -149,6 +150,7 @@ it('serves the real Express app with bearer auth and MCP v2 discovery/calls', as
       method: 'POST',
       headers: {
         authorization: 'Bearer test-key',
+        'MCP-Protocol-Version': '2026-07-28',
         'Mcp-Method': 'server/discover',
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream',
@@ -168,6 +170,7 @@ it('serves the real Express app with bearer auth and MCP v2 discovery/calls', as
       method: 'POST',
       headers: {
         authorization: 'Bearer test-key',
+        'MCP-Protocol-Version': '2026-07-28',
         'Mcp-Method': 'tools/list',
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream',
@@ -183,6 +186,7 @@ it('serves the real Express app with bearer auth and MCP v2 discovery/calls', as
     const listed: any = wire(await response.text());
     expect(listed.result.tools.map((t: any) => t.name)).toEqual([
       'get_connections',
+      'get_server_info',
       'get_capabilities',
     ]);
   } finally {

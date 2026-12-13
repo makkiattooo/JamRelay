@@ -2,12 +2,15 @@ import { McpPermissionEngine } from './mcp/permissions.js';
 import { recordDiscovery } from './mcp/client-evidence.js';
 import express from 'express';
 import { timingSafeEqual } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { prepareUpgrade, ownerSecretAcceptable } from './runtime/upgrade.js';
 import { pathToFileURL } from 'node:url';
 import { loadInstallation, runtimePath } from './runtime/installation.js';
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import pino, { type Logger } from 'pino';
-import { APP_NAME, getConfig, type Config } from './config.js';
+import { APP_NAME, getConfig, trustProxySetting, type Config } from './config.js';
+import { metrics, renderMetrics } from './runtime/metrics.js';
 import { SpotifyAuth } from './spotify/auth.js';
 import { SpotifyClient } from './spotify/client.js';
 import { SpotifyProviderAdapter } from './spotify/provider-adapter.js';
@@ -46,7 +49,7 @@ import {
   getDatabaseStatus,
   isDatabaseInitialized,
 } from './db/database.js';
-import { beginDraining, waitForOperations } from './runtime/lifecycle.js';
+import { beginDraining, isDraining, waitForOperations } from './runtime/lifecycle.js';
 export type AppDependencies = {
   auth?: SpotifyAuth;
   client?: SpotifyClient;
@@ -165,7 +168,7 @@ export function createApp(cfg: Config, provided?: Partial<AppDependencies>) {
     } as unknown as SpotifyClient);
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', cfg.TRUST_PROXY === 'true');
+  app.set('trust proxy', trustProxySetting(cfg.TRUST_PROXY));
   app.use(requestId);
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: false, limit: '16kb' }));
@@ -207,6 +210,35 @@ export function createApp(cfg: Config, provided?: Partial<AppDependencies>) {
       },
     });
   });
+  app.get('/livez', (_req, res) => res.json({ status: 'ok' }));
+  app.get('/readyz', (_req, res) => {
+    const ready = getDatabaseStatus().ready && !isDraining();
+    res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not_ready' });
+  });
+  app.get('/metrics', (req, res) => {
+    if (!cfg.METRICS_TOKEN)
+      return sendApiError(res, new ApiError(404, 'RESOURCE_NOT_FOUND', 'Resource not found.'));
+    if (!secretMatches(req.header('authorization') ?? '', `Bearer ${cfg.METRICS_TOKEN}`))
+      return sendApiError(res, new ApiError(401, 'AUTH_REQUIRED', 'Authentication is required.'));
+    return res.type('text/plain; version=0.0.4').send(renderMetrics());
+  });
+  // Hosted AI clients that may send their own Origin when calling the endpoint.
+  const hostedClients = ['https://chatgpt.com', 'https://chat.openai.com', 'https://claude.ai'];
+  const allowedOrigins = new Set(
+    [cfg.PUBLIC_BASE_URL, ...hostedClients, ...(cfg.MCP_ALLOWED_ORIGINS?.split(',') ?? [])]
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .map((value) => new URL(value).origin),
+  );
+  // Non-browser clients send no Origin. A foreign one means a web page is driving the request.
+  const originAllowed = (origin: string | undefined) => {
+    if (!origin || allowedOrigins.has(origin)) return true;
+    try {
+      return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname);
+    } catch {
+      return false;
+    }
+  };
   const providerStart = (req: express.Request, res: express.Response) => {
     const session = owner(req);
     if (!session) return res.status(401).json({ error: 'OWNER_AUTH_REQUIRED' });
@@ -335,6 +367,7 @@ export function createApp(cfg: Config, provided?: Partial<AppDependencies>) {
     )
       return oauthStore.ensureLegacyApiGrant(
         registry.listConnections().map((connection) => connection.connectionId),
+        cfg.MCP_API_KEY_SCOPE,
       );
     return oauthStore.accessPolicy(value, `${cfg.PUBLIC_BASE_URL.replace(/\/$/, '')}/mcp`);
   };
@@ -350,6 +383,7 @@ export function createApp(cfg: Config, provided?: Partial<AppDependencies>) {
         registry,
         cfg.JAMRELAY_TOOLSET,
         resolver,
+        { safeMode: cfg.JAMRELAY_SAFE_MODE === 'true' },
       );
       return server;
     },
@@ -357,6 +391,12 @@ export function createApp(cfg: Config, provided?: Partial<AppDependencies>) {
   );
   const nodeMcpHandler = toNodeHandler(mcpHandler);
   app.all('/mcp', async (req, res) => {
+    if (!originAllowed(req.header('origin')))
+      return sendApiError(
+        res,
+        new ApiError(403, 'ORIGIN_NOT_ALLOWED', 'This origin may not call the MCP endpoint.'),
+      );
+    metrics.mcpRequests++;
     await registry.refreshAuthorization();
     const access = await authorized(req);
     if (access) await oauthStore.recordActivity(access.clientId);
@@ -471,15 +511,21 @@ export async function startServer(
   cfg = getConfig(),
   logger: Logger = pino({ level: cfg.LOG_LEVEL }),
 ) {
+  const existingState = existsSync(cfg.MCP_OAUTH_STORE_PATH);
   if (
     !cfg.TOKEN_ENCRYPTION_KEY ||
     Buffer.from(cfg.TOKEN_ENCRYPTION_KEY, 'base64').length !== 32 ||
-    !cfg.MCP_OAUTH_OWNER_SECRET ||
-    cfg.MCP_OAUTH_OWNER_SECRET.length < 32
+    !ownerSecretAcceptable(cfg.MCP_OAUTH_OWNER_SECRET, existingState)
   )
     throw new Error(
-      'JamRelay setup is incomplete. Run `jamrelay setup` before starting the server.',
+      'JamRelay setup is incomplete: TOKEN_ENCRYPTION_KEY (base64, 32 bytes) and MCP_OAUTH_OWNER_SECRET (32+ characters) are required. Run `jamrelay setup` before starting the server.',
     );
+  if (cfg.MCP_OAUTH_OWNER_SECRET!.length < 32)
+    logger.warn(
+      { event: 'config.weak_owner_secret' },
+      'MCP_OAUTH_OWNER_SECRET is shorter than 32 characters; rotate it',
+    );
+  await prepareUpgrade(cfg, logger);
   initializeDatabase({
     dataDir: cfg.JAMRELAY_DATA_DIR,
     dbPath: cfg.JAMRELAY_DB_PATH,

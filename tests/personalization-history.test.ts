@@ -194,7 +194,11 @@ it('executes personalization writes and verifies resulting provider state instea
     writes++;
     ids = [];
   };
-  await expect(
-    tools.get('sort_by_personal_affinity')!({ playlist_id: 'fixture-playlist', dry_run: false }),
-  ).rejects.toThrow('playlist_integrity_mismatch');
+  const failed = await tools.get('sort_by_personal_affinity')!({
+    playlist_id: 'fixture-playlist',
+    dry_run: false,
+  });
+  // The provider never shows the requested or the original content again.
+  expect(failed.structuredContent.partial_failure.rollback_succeeded).toBe(false);
+  expect(failed.structuredContent.partial_failure.recovery).toContain('restore_playlist_snapshot');
 });

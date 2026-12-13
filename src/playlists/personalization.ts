@@ -1,3 +1,6 @@
+import { PLAYLIST_PERSONALIZATION_TOOL_NAMES } from './tool-names.js';
+import { randomUUID } from 'node:crypto';
+import { PlaylistMutationService } from './mutation-service.js';
 import * as z from 'zod/v4';
 import type { PlaylistGateway } from '../providers/playlist-gateway.js';
 import { PlaylistStateReader, invalidatePlaylistStateCache } from './state-reader.js';
@@ -5,28 +8,18 @@ import { normalizePlaylistItems } from './normalize.js';
 import { rankTracks } from './affinity.js';
 import { listHistory, ingestPlayback, stableSeed, historyStats } from './history.js';
 import { seededShuffle, violations } from './shuffle.js';
-import { saveSnapshot } from './snapshots.js';
+import { saveSnapshot, saveOperation } from './snapshots.js';
 const id = z.string().min(1),
   text = (x: unknown) => ({
     content: [{ type: 'text' as const, text: JSON.stringify(x) }],
     structuredContent: x,
   });
-export const PLAYLIST_PERSONALIZATION_TOOL_NAMES = [
-  'session_history',
-  'rank_playlist_tracks',
-  'sort_by_personal_affinity',
-  'personalize_playlist',
-  'avoid_recently_played',
-  'compare_playlists',
-  'build_session_queue',
-  'smart_next',
-  'archive_playlist',
-] as const;
+export { PLAYLIST_PERSONALIZATION_TOOL_NAMES };
 export function registerPlaylistPersonalizationTools(s: any, playlists: PlaylistGateway) {
   const stateReader = new PlaylistStateReader(playlists);
-  const state = async (v: string, options: Record<string, unknown> = {}) => {
+  const state = async (v: string, options: Record<string, unknown> = {}, fresh = false) => {
     const idv = v,
-      result = await stateReader.read(idv, options);
+      result = await stateReader.read(idv, options, { fresh });
     return {
       id: idv,
       meta: result.playlist as any,
@@ -93,28 +86,62 @@ export function registerPlaylistPersonalizationTools(s: any, playlists: Playlist
       provider: x.state_provenance.provider,
       connection_id: x.state_provenance.connectionId,
     };
-    const snapshot = saveSnapshot({
-      playlistId: x.id,
-      providerId: target.provider,
-      connectionId: target.connection_id,
-      providerRevision: x.provider_revision,
-      metadata: x.meta,
-      uris: x.tracks.map((t) => t.uri ?? t.id!).filter(Boolean),
-      reason,
+    // Verification compares provider track IDs; snapshots keep the restorable URIs.
+    const uriById = new Map(x.tracks.map((t) => [t.id!, t.uri ?? t.id!]));
+    const byId = (tracks: typeof x.tracks, raw: unknown[]) => ({
+      raw,
+      tracks: tracks.map((t) => ({ uri: t.id })),
     });
-    await playlists.replace(
-      x.id,
+    const service = new PlaylistMutationService({
+      read: async () => {
+        const current = await state(x.id, target, true);
+        return byId(current.tracks, current.raw);
+      },
+      write: async (ids) => {
+        await playlists.replace(x.id, ids, target);
+      },
+      snapshot: (current, label) =>
+        saveSnapshot({
+          playlistId: x.id,
+          providerId: target.provider,
+          connectionId: target.connection_id,
+          providerRevision: x.provider_revision,
+          metadata: x.meta,
+          uris: current.tracks.map((t) => uriById.get(t.uri!) ?? t.uri!),
+          reason: label,
+        }),
+      record: (record) => {
+        saveOperation({
+          id: `op_${randomUUID()}`,
+          playlistId: x.id,
+          operation: reason,
+          beforeSnapshotId: record.beforeSnapshotId,
+          afterSnapshotId: record.afterSnapshotId,
+          plan: { operation: reason },
+          status: record.status,
+          providerId: target.provider,
+          connectionId: target.connection_id,
+        });
+      },
+      invalidate: () => invalidatePlaylistStateCache(x.id),
+    });
+    const result = await service.execute(
+      reason,
+      byId(x.tracks, x.raw),
       after.map((t) => t.id!),
-      target,
+      { lockKey: x.id },
     );
-    invalidatePlaylistStateCache(x.id, target);
-    const verified = await state(x.id, target);
-    if (
-      verified.tracks.length !== after.length ||
-      verified.tracks.some((t, i) => t.id !== after[i]?.id)
-    )
-      throw new Error('playlist_integrity_mismatch');
-    return { safety_snapshot_id: snapshot.id, verification: { ok: true, count: after.length } };
+    if (result.partialFailure)
+      return {
+        safety_snapshot_id: result.safetySnapshotId,
+        partial_failure: {
+          error: 'PLAYLIST_WRITE_FAILED',
+          rollback_attempted: true,
+          rollback_succeeded: result.partialFailure.rollbackSucceeded,
+          recovery: result.partialFailure.recovery,
+        },
+      };
+    return { safety_snapshot_id: result.safetySnapshotId, verification: result.verification };
   };
   const layout = async (
     a: any,

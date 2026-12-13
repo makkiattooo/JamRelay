@@ -4,7 +4,7 @@ import { MCP_PERMISSIONS, READ_ONLY_PERMISSIONS, type PermissionPolicy } from '.
 import { ownerCredentialMatches } from './owner-password.js';
 import { getDatabase, isDatabaseInitialized } from '../db/database.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import express from 'express';
 import { z } from 'zod';
@@ -68,6 +68,7 @@ type State = {
       lastActiveAt?: number;
       revokedAt?: number;
       tokensRevokedBefore?: number;
+      autoConnections?: boolean;
       updatedAt: number;
     }
   >;
@@ -281,11 +282,64 @@ export class McpOAuthStore {
     }
   }
 
+  private view?: { signature: string; state: State };
+  /**
+   * Lock-free read for request authentication. Writers replace the file atomically,
+   * so an unchanged mtime and size mean the parsed copy is still the current one.
+   */
+  private async current(): Promise<State> {
+    let signature = 'missing';
+    try {
+      const info = await stat(this.path);
+      signature = `${info.mtimeMs}:${info.size}:${info.ino}`;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    if (this.view?.signature === signature) return this.view.state;
+    let parsed: Partial<State> = {};
+    if (signature !== 'missing')
+      parsed = JSON.parse(await readFile(this.path, 'utf8')) as Partial<State>;
+    this.view = { signature, state: { ...emptyState(), ...parsed } };
+    return this.view.state;
+  }
+
   private async save() {
     await mkdir(dirname(this.path), { recursive: true });
     const temporary = `${this.path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
     await writeFile(temporary, JSON.stringify(this.state), { mode: 0o600 });
     await rename(temporary, this.path);
+  }
+
+  /**
+   * Releases before per-client grants gave every authorized client full access.
+   * Keep exactly that for them, once: only a store that has no grants at all.
+   */
+  async migrateLegacyGrants(connectionIds: string[]) {
+    return this.transaction(async () => {
+      let raw: Partial<State>;
+      try {
+        raw = JSON.parse(await readFile(this.path, 'utf8')) as Partial<State>;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0;
+        throw error;
+      }
+      if (raw.grants !== undefined) return 0;
+      await this.load();
+      const clientIds = new Set(
+        [...Object.values(this.state.refresh), ...Object.values(this.state.access)].flatMap(
+          (record) => (record.clientId ? [record.clientId] : []),
+        ),
+      );
+      for (const clientId of clientIds)
+        this.state.grants[clientId] = {
+          clientId,
+          connectionIds: [...connectionIds],
+          permissions: [...MCP_PERMISSIONS],
+          updatedAt: 0,
+        };
+      await this.save();
+      return clientIds.size;
+    });
   }
 
   async issueCode(input: Omit<Code, 'expiresAt' | 'used'>) {
@@ -332,8 +386,8 @@ export class McpOAuthStore {
     });
   }
 
-  private revoked(clientId: string, issuedAt?: number) {
-    const floor = this.state.grants[clientId]?.tokensRevokedBefore ?? 0;
+  private revoked(clientId: string, issuedAt?: number, state: State = this.state) {
+    const floor = state.grants[clientId]?.tokensRevokedBefore ?? 0;
     if (floor && (issuedAt ?? 0) <= floor) return true;
     if (!isDatabaseInitialized()) return false;
     const row = getDatabase()
@@ -342,7 +396,7 @@ export class McpOAuthStore {
     return Boolean(
       row &&
       ((issuedAt ?? 0) <= row.revoked_at ||
-        (this.state.grants[clientId]?.updatedAt ?? 0) <= row.revoked_at),
+        (state.grants[clientId]?.updatedAt ?? 0) <= row.revoked_at),
     );
   }
   async issueTokens(clientId: string, resource?: string) {
@@ -369,27 +423,24 @@ export class McpOAuthStore {
   }
 
   async accessPolicy(value: string, resource?: string) {
-    return this.transaction(async () => {
-      await this.load();
-      this.pruneExpired();
-      const record = this.state.access[digest(value)];
-      if (
-        !record ||
-        record.expiresAt <= Date.now() ||
-        (resource && record.resource && record.resource !== resource)
-      )
-        return undefined;
-      const grant = record.clientId ? this.state.grants[record.clientId] : undefined;
-      if (!grant || grant.revokedAt) return undefined;
-      if (this.revoked(record.clientId!, record.issuedAt)) return undefined;
-      return {
-        clientId: record.clientId!,
-        issuedAt: record.issuedAt,
-        connectionIds: grant.connectionIds,
-        permissions: grant.permissions,
-        tools: grant.tools,
-      };
-    });
+    const state = await this.current();
+    const record = state.access[digest(value)];
+    if (
+      !record ||
+      record.expiresAt <= Date.now() ||
+      (resource && record.resource && record.resource !== resource)
+    )
+      return undefined;
+    const grant = record.clientId ? state.grants[record.clientId] : undefined;
+    if (!grant || grant.revokedAt) return undefined;
+    if (this.revoked(record.clientId!, record.issuedAt, state)) return undefined;
+    return {
+      clientId: record.clientId!,
+      issuedAt: record.issuedAt,
+      connectionIds: [...grant.connectionIds],
+      permissions: [...grant.permissions],
+      tools: grant.tools ? [...grant.tools] : undefined,
+    };
   }
 
   async setGrant(
@@ -585,12 +636,31 @@ export class McpOAuthStore {
       await this.save();
     });
   }
-  async ensureLegacyApiGrant(connectionIds: string[]) {
+  async ensureLegacyApiGrant(connectionIds: string[], scope: 'full' | 'read' = 'full') {
+    const known = (await this.current()).grants['api-key'];
+    if (
+      known &&
+      (!known.autoConnections || connectionIds.every((id) => known.connectionIds.includes(id)))
+    )
+      return this.policyFor('api-key', known.updatedAt);
     return this.transaction(async () => {
       await this.load();
-      if (!this.state.grants['api-key'])
-        await this.setGrant('api-key', connectionIds, [...MCP_PERMISSIONS]);
-      const grant = this.state.grants['api-key'];
+      const existing = this.state.grants['api-key'];
+      if (!existing) {
+        await this.setGrant('api-key', connectionIds, [
+          ...(scope === 'read' ? READ_ONLY_PERMISSIONS : MCP_PERMISSIONS),
+        ]);
+        this.state.grants['api-key']!.autoConnections = true;
+        await this.save();
+      } else if (existing.autoConnections) {
+        // Accounts added later join the key, until the owner edits the grant.
+        const added = connectionIds.filter((id) => !existing.connectionIds.includes(id));
+        if (added.length) {
+          existing.connectionIds.push(...added);
+          await this.save();
+        }
+      }
+      const grant = this.state.grants['api-key']!;
       return this.policyFor('api-key', grant.updatedAt);
     });
   }
@@ -608,20 +678,21 @@ export class McpOAuthStore {
     });
   }
   async policyFor(clientId: string, issuedAt?: number) {
-    return this.transaction(async () => {
-      await this.load();
-      const grant = this.state.grants[clientId];
-      if (!grant || grant.revokedAt || this.revoked(clientId, issuedAt)) return undefined;
-      return {
-        clientId,
-        issuedAt,
-        connectionIds: grant.connectionIds,
-        permissions: grant.permissions,
-        tools: grant.tools,
-      };
-    });
+    const state = await this.current();
+    const grant = state.grants[clientId];
+    if (!grant || grant.revokedAt || this.revoked(clientId, issuedAt, state)) return undefined;
+    return {
+      clientId,
+      issuedAt,
+      connectionIds: [...grant.connectionIds],
+      permissions: [...grant.permissions],
+      tools: grant.tools ? [...grant.tools] : undefined,
+    };
   }
+
   async recordActivity(clientId: string) {
+    const seen = (await this.current()).grants[clientId];
+    if (!seen || Date.now() - (seen.lastActiveAt ?? 0) <= 60_000) return;
     return this.transaction(async () => {
       await this.load();
       const grant = this.state.grants[clientId];

@@ -58,7 +58,11 @@ export function isInstallationConfigured(path = installationPaths().config) {
   const ownerSecret = settings.MCP_OAUTH_OWNER_SECRET;
   const publicBaseUrl = settings.PUBLIC_BASE_URL;
   if (!encryptionKey || Buffer.from(encryptionKey, 'base64').length !== 32) return false;
-  if (!ownerSecret || ownerSecret.length < 32) return false;
+  // Installations from before the 32 character minimum keep starting (with a warning).
+  const existing = existsSync(
+    settings.MCP_OAUTH_STORE_PATH || join(installationPaths().data, 'mcp-oauth.json'),
+  );
+  if (!ownerSecret || ownerSecret.length < (existing ? 16 : 32)) return false;
   if (!publicBaseUrl) return false;
   try {
     const url = new URL(publicBaseUrl);
@@ -146,10 +150,17 @@ export function readSettingsRestartResult(path: string) {
 // Heartbeat locks work across container PID namespaces and recover after crashes.
 export const INSTALLATION_LOCKED_MESSAGE =
   'JamRelay is running or setup is active. Stop it before reconfiguration; after an unclean exit allow 30 seconds for lock recovery.';
-export async function lockInstallation(config: string): Promise<() => void> {
+export async function lockInstallation(config: string, waitMs = 0): Promise<() => void> {
   mkdirSync(dirname(config), { recursive: true, mode: 0o700 });
   try {
-    await lockfile.lock(config, { realpath: false, stale: 30_000, update: 5_000, retries: 0 });
+    await lockfile.lock(config, {
+      realpath: false,
+      stale: 30_000,
+      update: 5_000,
+      retries: waitMs
+        ? { retries: Math.ceil(waitMs / 1000), minTimeout: 1000, maxTimeout: 1000, factor: 1 }
+        : 0,
+    });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ELOCKED')
       throw new Error(INSTALLATION_LOCKED_MESSAGE);

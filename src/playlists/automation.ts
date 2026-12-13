@@ -1,8 +1,11 @@
+import { ApiError } from '../http/errors.js';
+import { PLAYLIST_AUTOMATION_TOOL_NAMES } from './tool-names.js';
+import { PlaylistMutationService } from './mutation-service.js';
 import * as z from 'zod/v4';
 import { randomUUID } from 'node:crypto';
 import { parseProviderIdentifier } from '../providers/identifiers.js';
 import type { PlaylistGateway } from '../providers/playlist-gateway.js';
-import { PlaylistStateReader } from './state-reader.js';
+import { PlaylistStateReader, invalidatePlaylistStateCache } from './state-reader.js';
 import { toolContext } from '../mcp/context.js';
 import { chunks } from '../utils/chunks.js';
 import { normalizePlaylistItems } from './normalize.js';
@@ -12,7 +15,7 @@ import { filterTracks } from './filters.js';
 import { seededShuffle } from './shuffle.js';
 import { makePlan } from './planner.js';
 import { composePlans } from './composition.js';
-import { saveSnapshot } from './snapshots.js';
+import { saveSnapshot, saveOperation } from './snapshots.js';
 import { createRecipe, deleteRecipe, getRecipe, listRecipes, updateRecipe } from './recipes.js';
 import type { NormalizedPlaylistTrack } from './types.js';
 const id = z.string().min(1),
@@ -20,21 +23,7 @@ const id = z.string().min(1),
     content: [{ type: 'text' as const, text: JSON.stringify(x) }],
     structuredContent: x,
   });
-export const PLAYLIST_AUTOMATION_TOOL_NAMES = [
-  'playlist_rules_engine',
-  'playlist_recipe',
-  'apply_playlist_recipe',
-  'merge_playlists_smart',
-  'split_playlist_balanced',
-  'playlist_trim_to_duration',
-  'extend_playlist_to_duration',
-  'filter_playlist',
-  'move_artist_tracks',
-  'remove_artist_from_playlist',
-  'clone_playlist',
-  'sync_playlists',
-  'estimate_operation_cost',
-] as const;
+export { PLAYLIST_AUTOMATION_TOOL_NAMES };
 export type PlaylistAutomationClient = {
   request<T = unknown>(path: string, init?: RequestInit): Promise<T | null>;
   json<T = unknown>(path: string, body: unknown, method?: string): Promise<T | null>;
@@ -48,12 +37,13 @@ export function registerPlaylistAutomationTools(
   const get = (p: string) => c.request<any>(p),
     pid = (x: string | { playlist_id: string }) =>
       parseProviderIdentifier(typeof x === 'string' ? x : x.playlist_id, 'spotify', 'playlist').id;
-  const state = async (playlistId: string) => {
+  const state = async (playlistId: string, fresh = false) => {
     if (stateReader) {
-      const result = await stateReader.read(playlistId, {
-        provider: 'spotify',
-        connection_id: toolContext.get()?.mcpAccess?.connectionIds?.[0],
-      });
+      const result = await stateReader.read(
+        playlistId,
+        { provider: 'spotify', connection_id: toolContext.get()?.mcpAccess?.connectionIds?.[0] },
+        { fresh },
+      );
       const raw = result.items as any[];
       return { meta: result.playlist, raw, ...normalizePlaylistItems(raw) };
     }
@@ -87,53 +77,61 @@ export function registerPlaylistAutomationTools(
         .flatMap((x) => (x.uri ? [{ uri: x.uri, position: x.position }] : [])),
     });
   const execute = async (playlistId: string, x: any, after: NormalizedPlaylistTrack[], p: any) => {
-    const snap = saveSnapshot({
-      playlistId,
-      spotifySnapshotId: x.meta?.snapshot_id,
-      metadata: x.meta,
-      uris: x.tracks.flatMap((t: NormalizedPlaylistTrack) => (t.uri ? [t.uri] : [])),
-      reason: p.operation,
-    });
-    try {
-      const uris = after.flatMap((t) => (t.uri ? [t.uri] : []));
-      await c.json(`/playlists/${playlistId}/items`, { uris: uris.slice(0, 100) }, 'PUT');
-      for (const part of chunks(uris.slice(100)))
-        await c.json(`/playlists/${playlistId}/items`, { uris: part });
-      const verified = await state(playlistId);
-      const verifiedUris = verified.tracks.flatMap((track) => (track.uri ? [track.uri] : []));
-      if (
-        verifiedUris.length !== uris.length ||
-        verifiedUris.some((uri, index) => uri !== uris[index])
-      )
-        throw new Error('playlist_integrity_mismatch');
-      return {
-        plan: p,
-        safety_snapshot_id: snap.id,
-        verification: { ok: true, expected_count: uris.length, actual_count: verifiedUris.length },
-      };
-    } catch (error) {
-      let rollbackSucceeded = false;
-      try {
-        const originalUris = x.tracks.flatMap((track: NormalizedPlaylistTrack) =>
-          track.uri ? [track.uri] : [],
-        );
-        await c.json(`/playlists/${playlistId}/items`, { uris: originalUris.slice(0, 100) }, 'PUT');
-        for (const part of chunks(originalUris.slice(100)))
+    const service = new PlaylistMutationService({
+      read: () => state(playlistId, true),
+      write: async (uris) => {
+        await c.json(`/playlists/${playlistId}/items`, { uris: uris.slice(0, 100) }, 'PUT');
+        for (const part of chunks(uris.slice(100)))
           await c.json(`/playlists/${playlistId}/items`, { uris: part });
-        rollbackSucceeded = true;
-      } catch {
-        rollbackSucceeded = false;
-      }
+      },
+      snapshot: (current: any, reason) =>
+        saveSnapshot({
+          playlistId,
+          spotifySnapshotId: current.meta?.snapshot_id,
+          metadata: current.meta,
+          uris: current.tracks.flatMap((t: NormalizedPlaylistTrack) => (t.uri ? [t.uri] : [])),
+          reason,
+        }),
+      record: (record) => {
+        saveOperation({
+          id: p.id,
+          playlistId,
+          operation: p.operation,
+          beforeSnapshotId: record.beforeSnapshotId,
+          afterSnapshotId: record.afterSnapshotId,
+          plan: p,
+          status: record.status,
+        });
+      },
+      invalidate: () => invalidatePlaylistStateCache(playlistId),
+    });
+    const result = await service.execute(
+      p.operation,
+      x,
+      after.flatMap((t) => (t.uri ? [t.uri] : [])),
+      { lockKey: playlistId },
+    );
+    if (result.partialFailure)
       return {
         plan: p,
-        safety_snapshot_id: snap.id,
+        safety_snapshot_id: result.safetySnapshotId,
         partial_failure: {
           error: 'PLAYLIST_WRITE_FAILED',
           rollback_attempted: true,
-          rollback_succeeded: rollbackSucceeded,
+          rollback_succeeded: result.partialFailure.rollbackSucceeded,
+          recovery: result.partialFailure.recovery,
         },
       };
-    }
+    return {
+      plan: p,
+      safety_snapshot_id: result.safetySnapshotId,
+      after_snapshot_id: result.afterSnapshotId,
+      verification: {
+        ok: true,
+        expected_count: result.verification.count,
+        actual_count: result.verification.count,
+      },
+    };
   };
   s.registerTool(
     'playlist_rules_engine',
@@ -175,6 +173,14 @@ export function registerPlaylistAutomationTools(
     },
     async (a: any) => {
       if (a.action === 'list') return text(listRecipes());
+      if (a.action === 'create' && !a.name)
+        throw new ApiError(400, 'RECIPE_NAME_REQUIRED', 'Set name to create a recipe.');
+      if (a.action !== 'create' && !a.recipe_id)
+        throw new ApiError(
+          400,
+          'RECIPE_ID_REQUIRED',
+          'Set recipe_id; use action "list" to find it.',
+        );
       if (a.action === 'create')
         return text(
           createRecipe({

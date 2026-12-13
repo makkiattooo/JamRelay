@@ -14,7 +14,12 @@ import { toolContext } from './context.js';
 import type { Logger } from 'pino';
 import { indexCanonicalTrack } from '../db/state.js';
 import { getRateLimit } from '../db/state.js';
-import { isDatabaseInitialized } from '../db/database.js';
+import { isDatabaseInitialized, getCurrentSchemaVersion } from '../db/database.js';
+import { ApiError } from '../http/errors.js';
+import { APP_VERSION } from '../version.js';
+import { recordTool } from '../runtime/metrics.js';
+import { recordAudit } from '../db/audit.js';
+import { sanitizeProviderText } from './untrusted.js';
 import { PLAYLIST_AUTOMATION_TOOL_NAMES } from '../playlists/automation.js';
 import { PLAYLIST_PERSONALIZATION_TOOL_NAMES } from '../playlists/personalization.js';
 import { ProviderRegistry } from '../providers/registry.js';
@@ -207,6 +212,7 @@ export const SMART_PLAYLIST_TOOL_NAMES = [
 ] as const;
 export const TOOLSET_PROFILES = {
   essential: [
+    'get_server_info',
     'get_connections',
     'get_capabilities',
     'search_tracks',
@@ -225,6 +231,7 @@ export const TOOLSET_PROFILES = {
   advanced: ['*'],
   core: [
     ...BASE_REQUIRED_TOOL_NAMES,
+    'get_server_info',
     'get_connections',
     'get_capabilities',
     'preview_playlist_import',
@@ -340,6 +347,7 @@ function toolAvailable(name: string, ids: string[], registry: ProviderRegistry) 
     [
       'get_connections',
       'get_capabilities',
+      'get_server_info',
       'get_job_status',
       'list_jobs',
       'cancel_job',
@@ -397,6 +405,7 @@ export function registerTools(
   registry?: ProviderRegistry,
   toolset: ToolsetProfile = 'all',
   resolver?: TrackResolutionService,
+  settings: { safeMode?: boolean } = {},
 ) {
   const readRegistry = registry ?? createLegacyProviderRegistry(c);
   const hasAccounts = () =>
@@ -444,6 +453,7 @@ export function registerTools(
     ...(result.provenance.fallback ? { read_fallback: true } : {}),
   });
   const original = s.registerTool.bind(s);
+  const registeredNames: string[] = [];
   const permissionForTool = (name: string) => getToolSecurityMetadata(name)?.permission;
   const enforceAccess = (name: string, args: any) => {
     const access = toolContext.get()?.mcpAccess;
@@ -464,7 +474,7 @@ export function registerTools(
         args?.transfer_plan?.destination_connection_id,
       ].filter((id): id is string => typeof id === 'string'),
     );
-    if (name === 'get_connections') return undefined;
+    if (name === 'get_connections' || name === 'get_server_info') return undefined;
     if (['get_job_status', 'list_jobs', 'resume_job', 'commit_job', 'cancel_job'].includes(name))
       return undefined;
     if (name === 'create_bulk_job') {
@@ -561,6 +571,8 @@ export function registerTools(
           };
         }
         try {
+          if (settings.safeMode && !metadata.readOnly)
+            throw new ApiError(503, 'SAFE_MODE', 'JamRelay is in safe mode: changes are disabled.');
           await McpPermissionEngine.enforce(name);
           await readRegistry.refreshAuthorization?.();
           effectiveConnectionId = enforceAccess(name, args[0]);
@@ -590,6 +602,17 @@ export function registerTools(
             isError: true,
           };
         }
+        const audit = (outcome: 'ok' | 'error') => {
+          if (metadata.readOnly || args[0]?.dry_run === true) return;
+          recordAudit({
+            clientId: parentContext?.mcpAccess?.clientId,
+            tool: name,
+            connectionId: effectiveConnectionId,
+            target: args[0]?.playlist_id ?? args[0]?.destination_playlist_id,
+            outcome,
+            requestId,
+          });
+        };
         logger?.info(
           { event: 'tool.start', request_id: requestId, tool: name },
           'MCP tool started',
@@ -644,6 +667,15 @@ export function registerTools(
                 : 'No music accounts are configured. The owner should run jamrelay connect provider spotify (or another provider), authorize the music account, then reconnect this MCP client.',
             });
           }
+          const structured = (result as any)?.structuredContent;
+          if (structured !== undefined) {
+            const clean = sanitizeProviderText(structured);
+            (result as any).structuredContent = clean;
+            if ((result as any).content?.[0]?.type === 'text')
+              (result as any).content[0].text = JSON.stringify(clean);
+          }
+          recordTool(name, !(result as any)?.isError, Date.now() - started);
+          audit((result as any)?.isError ? 'error' : 'ok');
           if (
             (result as any)?.structuredContent?.error ||
             (result as any)?.structuredContent?.ok === false ||
@@ -654,12 +686,18 @@ export function registerTools(
           return result;
         } catch (error) {
           const normalized = toApiError(error);
+          recordTool(name, false, Date.now() - started);
+          audit('error');
           logger?.warn(
             {
               event: 'tool.error',
               request_id: requestId,
               tool: name,
               code: normalized.code,
+              // The only trace of an unexpected failure; message and stack stay local.
+              ...(normalized.code === 'INTERNAL_ERROR' && error instanceof Error
+                ? { cause: error.message.slice(0, 200), at: error.stack?.split('\n')[1]?.trim() }
+                : {}),
               duration_ms: Date.now() - started,
             },
             'MCP tool failed',
@@ -698,14 +736,19 @@ export function registerTools(
           };
         } finally {
           clearTimeout(timer);
+          // AbortSignal.any keeps a composite signal that has listeners alive until it
+          // aborts, which would retain this whole per-request server after every call.
+          controller.abort();
         }
       };
       if (!toolsetIncludes(toolset, name)) return undefined;
+      registeredNames.push(name);
       const access = toolContext.get()?.mcpAccess;
       const enabled =
-        !access ||
-        (McpPermissionEngine.allows(access, name) &&
-          toolAvailable(name, access.connectionIds ?? [], readRegistry));
+        !(settings.safeMode && !registrationMetadata.readOnly) &&
+        (!access ||
+          (McpPermissionEngine.allows(access, name) &&
+            toolAvailable(name, access.connectionIds ?? [], readRegistry)));
       const registered = original(
         name,
         {
@@ -758,6 +801,45 @@ export function registerTools(
           };
         }),
       ),
+  );
+  s.registerTool(
+    'get_server_info',
+    {
+      title: 'Get server info',
+      description:
+        "JamRelay version, supported MCP revisions, active tool profile and this client's capabilities.",
+      inputSchema: {},
+    },
+    async () => {
+      const access = toolContext.get()?.mcpAccess;
+      const visible = registeredNames.filter(
+        (name) =>
+          !(settings.safeMode && !getToolSecurityMetadata(name)!.readOnly) &&
+          (!access ||
+            (McpPermissionEngine.allows(access, name) &&
+              toolAvailable(name, access.connectionIds ?? [], readRegistry))),
+      );
+      return out({
+        name: 'jamrelay',
+        version: APP_VERSION,
+        commit: process.env.JAMRELAY_COMMIT ?? null,
+        mcp_protocol_versions: [
+          '2026-07-28',
+          '2025-11-25',
+          '2025-06-18',
+          '2025-03-26',
+          '2024-11-05',
+        ],
+        tool_profile: toolset,
+        safe_mode: Boolean(settings.safeMode),
+        available_tools: visible.length,
+        schema_version: isDatabaseInitialized() ? getCurrentSchemaVersion() : null,
+        capabilities: readRegistry
+          .listConnections()
+          .filter((c) => !access || access.connectionIds?.includes(c.connectionId))
+          .map((c) => ({ connection_id: c.connectionId, capabilities: c.capabilities })),
+      });
+    },
   );
   s.registerTool(
     'plan_playlist_transfer',
@@ -948,28 +1030,6 @@ export function registerTools(
     },
   );
   const get = async (path: string) => c.request<any>(path);
-  const playlistSnapshot = async (playlistId: string) => {
-    const p: any = await get('/playlists/' + playlistId);
-    return { snapshot_id: p?.snapshot_id, items: await getAllItems(playlistId) };
-  };
-  const getAllItems = async (playlistId: string) => {
-    const all: any[] = [];
-    for (let offset = 0; offset < 10000;) {
-      const p: any = await get('/playlists/' + playlistId + '/items?limit=50&offset=' + offset);
-      const page = p?.items ?? [];
-      if (!page.length) break;
-      all.push(...page);
-      if (!p.next) break;
-      offset += page.length;
-    }
-    return all;
-  };
-  const restoreSnapshot = async (playlistId: string, items: any[]) => {
-    const uris = items.map((x) => x.item?.uri).filter(Boolean);
-    await c.json('/playlists/' + playlistId + '/items', { uris: uris.slice(0, 100) }, 'PUT');
-    for (const part of chunks(uris.slice(100)))
-      await c.json('/playlists/' + playlistId + '/items', { uris: part });
-  };
   const search = (type: 'track' | 'artist' | 'album', a: any) => {
     const options = { ...routing(a), limit: a.limit, offset: 0 };
     return type === 'track'

@@ -45,6 +45,24 @@ const track = (value: any): MusicCandidate | null =>
       }
     : null;
 
+/**
+ * Playlist entries must stay reconstructable: URI, media type and the local flag
+ * survive normalization so that rewrites can tell what they would lose.
+ */
+const playlistItem = (value: any) => {
+  if (!value?.uri) return null;
+  const base = value.id && value.name ? track(value) : null;
+  return {
+    ...(base ?? { id: value.id ?? null, name: value.name ?? '', artists: value.artists ?? [] }),
+    uri: String(value.uri),
+    type: value.type ?? String(value.uri).split(':')[1] ?? 'track',
+    is_local: Boolean(value.is_local) || String(value.uri).startsWith('spotify:local:'),
+    duration_ms: value.duration_ms,
+    explicit: value.explicit,
+    external_ids: value.external_ids,
+  };
+};
+
 const artist = (value: any) =>
   value?.id && value?.name
     ? {
@@ -295,7 +313,10 @@ export class SpotifyProviderAdapter implements ProviderConnection {
               Number(options.offset ?? 0),
           ),
         );
-        return page(result, (item) => ({ addedAt: item?.added_at, item: track(item?.item) }));
+        return page(result, (item) => ({
+          addedAt: item?.added_at,
+          item: playlistItem(item?.item),
+        }));
       },
     };
     this.playlistWrite = {

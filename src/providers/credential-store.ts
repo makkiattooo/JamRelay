@@ -1,6 +1,9 @@
 import { promises as fs } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { createRequire } from 'node:module';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+
+const lockfile = createRequire(import.meta.url)('proper-lockfile');
 
 export type CredentialMetadata = Record<string, boolean | number | string | null>;
 
@@ -50,10 +53,8 @@ type StoreFile = {
 
 const emptyStore = (): StoreFile => ({ version: 1, records: {} });
 
-// Credential files are process-local persistence boundaries.  All instances
-// targeting the same canonical path share this queue, so a read-modify-write
-// mutation always observes the previous successful mutation.  Cross-process
-// locking is intentionally not implied; deployments must use one writer.
+// All instances targeting the same canonical path share this queue; a file lock
+// extends the same guarantee across processes.
 const mutationQueues = new Map<string, Promise<void>>();
 
 export class EncryptedCredentialStore {
@@ -132,9 +133,20 @@ export class EncryptedCredentialStore {
   private async mutate(mutator: (store: StoreFile) => void): Promise<void> {
     const previous = mutationQueues.get(this.canonicalPath) ?? Promise.resolve();
     const current = previous.then(async () => {
-      const store = await this.readStore();
-      mutator(store);
-      await this.writeStore(store);
+      // The server and the CLI share this file, so the in-process queue is not enough.
+      await fs.mkdir(dirname(this.canonicalPath), { recursive: true });
+      const release = await lockfile.lock(this.canonicalPath, {
+        realpath: false,
+        stale: 30_000,
+        retries: { retries: 50, minTimeout: 20, maxTimeout: 200 },
+      });
+      try {
+        const store = await this.readStore();
+        mutator(store);
+        await this.writeStore(store);
+      } finally {
+        await release();
+      }
     });
     const queued = current.then(
       () => undefined,

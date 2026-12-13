@@ -3,6 +3,7 @@ import { ProviderSelectionError } from './errors.js';
 import type { ProviderRegistry } from './registry.js';
 import type { ProviderConnection } from './types.js';
 import type { PlaylistOperation } from './capabilities.js';
+import { invalidatePlaylistStateCache } from '../playlists/state-reader.js';
 
 export interface PlaylistWriteTarget {
   connection_id?: string;
@@ -98,6 +99,7 @@ export class PlaylistGateway {
     return this.write(options, 'create', (c) => c.playlistWrite!.createPlaylist(input));
   }
   add(id: string, trackIds: string[], options: PlaylistWriteTarget = {}) {
+    invalidatePlaylistStateCache(id);
     return this.write(options, 'add', (c) => c.playlistWrite!.addTracks(id, trackIds));
   }
   remove(
@@ -106,15 +108,19 @@ export class PlaylistGateway {
     input: Record<string, unknown> = {},
     options: PlaylistWriteTarget = {},
   ) {
+    invalidatePlaylistStateCache(id);
     return this.write(options, 'remove', (c) => c.playlistWrite!.removeTracks(id, trackIds, input));
   }
   reorder(id: string, input: unknown, options: PlaylistWriteTarget = {}) {
+    invalidatePlaylistStateCache(id);
     return this.write(options, 'reorder', (c) => c.playlistWrite!.reorderTracks(id, input));
   }
   replace(id: string, trackIds: string[], options: PlaylistWriteTarget = {}) {
+    invalidatePlaylistStateCache(id);
     return this.write(options, 'replace', (c) => c.playlistWrite!.replaceTracks(id, trackIds));
   }
   update(id: string, input: unknown, options: PlaylistWriteTarget = {}) {
+    invalidatePlaylistStateCache(id);
     return this.write(options, 'update', (c) => c.playlistWrite!.updatePlaylist(id, input));
   }
 }

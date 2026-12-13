@@ -151,7 +151,7 @@ export async function executePlaylistTransfer(input: {
   }));
   try {
     await gateway.replace(destinationPlaylistId, expected, target);
-    invalidatePlaylistStateCache(destinationPlaylistId, target);
+    invalidatePlaylistStateCache(destinationPlaylistId);
     const after = await destinationState(gateway, destinationPlaylistId, target);
     const actual = after.items.map(itemId);
     if (JSON.stringify(actual) !== JSON.stringify(expected))

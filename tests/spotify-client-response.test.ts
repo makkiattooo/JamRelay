@@ -7,7 +7,10 @@ import { registerTools } from '../src/mcp/tools.js';
 
 const auth = { accessToken: vi.fn(async () => 'access-token') };
 const client = () => new SpotifyClient(auth as any);
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 async function response(status: number, body: string) {
   vi.stubGlobal(
     'fetch',

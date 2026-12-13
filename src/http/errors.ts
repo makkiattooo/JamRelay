@@ -49,8 +49,95 @@ export function sendApiError(res: Response, error: ApiError) {
   });
 }
 
+/** Expected failures: [HTTP status, what happened and what to do next]. Keyed by error code or message. */
+const DOMAIN_ERRORS: Record<string, [number, string]> = {
+  snapshot_not_found: [
+    404,
+    'Snapshot not found. Use the snapshot_id returned by an earlier operation or snapshot_playlist.',
+  ],
+  no_reversible_operation: [
+    404,
+    'No completed JamRelay change exists for this playlist, so there is nothing to undo.',
+  ],
+  recipe_not_found: [404, 'Recipe not found. List recipes with playlist_recipe action "list".'],
+  chapter_not_found: [
+    404,
+    'Chapter or chapter set not found. Run chapterize_playlist with save=true first.',
+  ],
+  state_database_required: [
+    503,
+    'This operation needs the state database, which is not initialized.',
+  ],
+  playlist_state_stale: [
+    409,
+    'The playlist changed while the operation was prepared. Nothing was written; retry.',
+  ],
+  playlist_contains_unsupported_items: [
+    409,
+    'The playlist holds local files, episodes or unavailable entries that cannot be written back. Nothing was changed.',
+  ],
+  playlist_would_be_emptied: [
+    409,
+    'The operation would remove every track. Nothing was written; use remove_tracks_from_playlist if that is intended.',
+  ],
+  sync_confirmation_required: [400, 'Set confirm=true to apply a synchronization.'],
+  transfer_plan_must_be_dry_run: [400, 'Pass the unmodified output of plan_playlist_transfer.'],
+  transfer_plan_changed: [409, 'The transfer plan was modified. Create a new plan.'],
+  transfer_plan_invalid: [400, 'The transfer plan is invalid. Create a new plan.'],
+  transfer_destination_conflict: [
+    409,
+    'The plan targets another connection. Create a plan for this destination.',
+  ],
+  source_connection_unavailable: [
+    409,
+    'The source connection is unavailable. Check get_connections.',
+  ],
+  destination_connection_unavailable: [
+    409,
+    'The destination connection is unavailable. Check get_connections.',
+  ],
+  source_playlist_read_unsupported: [501, 'The source provider cannot read playlists.'],
+  destination_playlist_capability_unsupported: [
+    501,
+    'The destination provider cannot rewrite playlists.',
+  ],
+  playlist_id_required: [400, 'A playlist_id is required.'],
+  operation_cancelled: [499, 'The operation was cancelled.'],
+  OPERATION_CANCELLED: [499, 'The operation was cancelled.'],
+  CAPABILITY_UNAVAILABLE: [
+    501,
+    'This provider does not support the operation. Check get_capabilities.',
+  ],
+  CAPABILITY_UNSUPPORTED: [
+    501,
+    'This provider does not support the operation. Check get_capabilities.',
+  ],
+  resolver_alias_conflict: [409, 'This alias already points to another track.'],
+  manual_track_metadata_mismatch: [409, 'The track does not match the given title and artist.'],
+  remember_track_provider_requires_provider_adapter: [
+    501,
+    'remember_track currently supports Spotify only.',
+  ],
+};
+
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
+  if (error instanceof Error) {
+    const key = (error as Error & { code?: unknown }).code;
+    const code = typeof key === 'string' && key in DOMAIN_ERRORS ? key : error.message;
+    if (Object.hasOwn(DOMAIN_ERRORS, code)) {
+      const [status, message] = DOMAIN_ERRORS[code]!;
+      return new ApiError(status, code.toUpperCase(), message);
+    }
+    if (error instanceof TypeError && /fetch failed/i.test(error.message))
+      return new ApiError(
+        503,
+        'NETWORK_ERROR',
+        'JamRelay could not reach the music provider. Check outbound network and DNS, then retry.',
+      );
+    if (error.name === 'TimeoutError')
+      return new ApiError(504, 'UPSTREAM_TIMEOUT', 'The upstream service did not respond in time.');
+  }
   if (error instanceof Error && error.message === 'provider_connection_conflict')
     return new ApiError(
       400,

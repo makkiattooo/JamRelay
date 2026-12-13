@@ -1,5 +1,7 @@
-import { PLAYLIST_AUTOMATION_TOOL_NAMES } from '../playlists/automation.js';
-import { PLAYLIST_PERSONALIZATION_TOOL_NAMES } from '../playlists/personalization.js';
+import {
+  PLAYLIST_AUTOMATION_TOOL_NAMES,
+  PLAYLIST_PERSONALIZATION_TOOL_NAMES,
+} from '../playlists/tool-names.js';
 
 export type ToolExecutionClass =
   'interactive_read' | 'interactive_write' | 'heavy_read' | 'heavy_write';
@@ -50,6 +52,7 @@ const destructive = new Set([
 ]);
 
 const readOnly = new Set([
+  'get_server_info',
   'split_playlist_balanced',
   'get_playlist_stats',
   'get_connections',
@@ -143,6 +146,7 @@ const playlistRead = new Set([
   'list_jobs',
 ]);
 const diagnosticsRead = new Set([
+  'get_server_info',
   'get_connections',
   'get_capabilities',
   'get_state_diagnostics',
@@ -151,6 +155,7 @@ const diagnosticsRead = new Set([
 ]);
 
 const explicitlyRegistered = new Set([
+  'get_server_info',
   'reorder_playlist_tracks',
   'get_playlist_stats',
   'remember_track',

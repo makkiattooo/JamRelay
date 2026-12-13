@@ -401,15 +401,21 @@ export function recoverInterruptedJobs(): number {
 
 export function listStateDiagnostics(provider?: string, connectionId?: string) {
   const db = getDatabase();
+  // A client only sees counts for its own jobs and granted accounts.
+  const access = toolContext.get()?.mcpAccess;
+  const ids = access?.connectionIds ?? [];
+  const marks = ids.map(() => '?').join(',') || "''";
   return {
     database: 'ready',
     tracks: (db.prepare('SELECT COUNT(*) as count FROM tracks').get() as { count: number }).count,
     aliases: (db.prepare('SELECT COUNT(*) as count FROM track_aliases').get() as { count: number })
       .count,
     unresolvedErrors: (
-      db.prepare('SELECT COUNT(*) as count FROM api_errors WHERE resolved_at IS NULL').get() as {
-        count: number;
-      }
+      db
+        .prepare(
+          `SELECT COUNT(*) as count FROM api_errors WHERE resolved_at IS NULL ${access ? `AND connection_id IN (${marks})` : ''}`,
+        )
+        .get(...(access ? ids : [])) as { count: number }
     ).count,
     activeRateLimits: db
       .prepare(
@@ -422,7 +428,11 @@ export function listStateDiagnostics(provider?: string, connectionId?: string) {
           ...(connectionId ? [connectionId] : []),
         ] as (string | number)[]),
       ),
-    jobs: db.prepare('SELECT status,COUNT(*) as count FROM jobs GROUP BY status').all(),
+    jobs: db
+      .prepare(
+        `SELECT status,COUNT(*) as count FROM jobs ${access ? 'WHERE owner_client_id=?' : ''} GROUP BY status`,
+      )
+      .all(...(access ? [access.clientId] : [])),
   };
 }
 

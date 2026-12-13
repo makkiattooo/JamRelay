@@ -270,6 +270,8 @@ describe('MCP OAuth', () => {
     const icon = await fetch(`${root}/assets/icons/jamrelay-icon-dark.png`);
     expect(icon.status).toBe(200);
     expect(icon.headers.get('content-type')).toContain('image/png');
+    // An unread body keeps the socket busy and server.close() in afterEach never returns.
+    await icon.arrayBuffer();
     expect(html).toContain('JamRelay Connect');
     expect(html).toContain('Authorize access');
     expect(html).toContain('type="password"');

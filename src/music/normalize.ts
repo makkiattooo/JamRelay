@@ -30,6 +30,12 @@ export function normalizeText(value: string): string {
     .replace(/\s+/g, ' ');
 }
 
+// "Song - Remastered 2009" and "Song (2011 Remaster)" are the same recording for matching
+// purposes. Live, remix and acoustic suffixes name a different recording and are kept.
+const EDITION_SUFFIX =
+  /\s*(?:-\s*|[([])(?:\d{4}\s+)?(?:digital\s+)?(?:remaster(?:ed)?|mono|stereo)(?:\s+version)?(?:\s+\d{4})?[)\]]?\s*$/i;
+export const stripEdition = (value: string) => value.replace(EDITION_SUFFIX, '');
+
 export function normalizeTitle(value: string): string {
   return normalizeText(value)
     .replace(
@@ -48,12 +54,14 @@ export function scoreTrack<T extends MusicCandidate>(
   year?: number,
   evidence: { isrc?: string; durationMs?: number } = {},
 ) {
-  const t = normalizeText(candidate.name),
-    q = normalizeText(title),
+  const t = normalizeText(stripEdition(candidate.name)),
+    q = normalizeText(stripEdition(title)),
     artists = candidate.artists.map((a) => normalizeText(a.name));
   let score = t === q ? 0.55 : t.includes(q) || q.includes(t) ? 0.3 : 0;
   const ar = normalizeText(artist);
-  if (artists.some((a) => a === ar || a.includes(ar) || ar.includes(a))) score += 0.35;
+  // Whole words only: "AB" must not match "ABBA".
+  const words = (haystack: string, needle: string) => ` ${haystack} `.includes(` ${needle} `);
+  if (ar && artists.some((a) => a && (words(a, ar) || words(ar, a)))) score += 0.35;
   if (album && candidate.album && normalizeText(candidate.album.name) === normalizeText(album))
     score += 0.08;
   if (

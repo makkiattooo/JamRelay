@@ -48,6 +48,7 @@ export function createRecipe(input: {
   return getRecipe(id)!;
 }
 export function getRecipe(id: string) {
+  if (!id) throw Object.assign(new Error('recipe_id is required.'), { code: 'recipe_not_found' });
   const row = db().prepare('SELECT * FROM playlist_recipes WHERE id=?').get(id) as any;
   return row ? decode(row) : null;
 }

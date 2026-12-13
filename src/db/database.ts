@@ -19,7 +19,13 @@ export type DatabaseStatus = {
   schemaState: 'current' | 'ahead' | 'behind' | 'unknown';
 };
 
-type MigrationFile = { version: string; checksum: string; path: string; numericPrefix: number };
+type MigrationFile = {
+  version: string;
+  checksum: string;
+  accepted: string[];
+  path: string;
+  numericPrefix: number;
+};
 type AppliedMigration = {
   version: string;
   checksum: string | null;
@@ -43,9 +49,27 @@ let database: DatabaseSync | null = null;
 let databasePath: string | null = null;
 let migrationsDirectory: string | null = null;
 
+const sha256 = (content: string) => createHash('sha256').update(content, 'utf8').digest('hex');
+
+/** Line endings are a checkout artifact, not a schema change. */
 export function checksumMigration(content: string): string {
-  return createHash('sha256').update(content, 'utf8').digest('hex');
+  return sha256(content.replace(/\r\n/g, '\n'));
 }
+
+// Releases up to 1.5.9 hashed raw bytes. A database created from a Windows checkout
+// therefore holds the CRLF hash, or this one from a partly converted 0001 file.
+const HISTORICAL_CHECKSUMS: Record<string, string[]> = {
+  '0001_state_db.sql': ['2348b200e81c0014431a31e0ca4dd9d38de30ec120dc4336da353ef564182771'],
+};
+const acceptedChecksums = (version: string, content: string) => {
+  const unix = content.replace(/\r\n/g, '\n');
+  return [
+    sha256(unix),
+    sha256(unix.replace(/\n/g, '\r\n')),
+    sha256(content),
+    ...(HISTORICAL_CHECKSUMS[version] ?? []),
+  ];
+};
 
 function configureDatabase(db: DatabaseSync): void {
   db.exec(`
@@ -70,9 +94,11 @@ function readMigrationFiles(directory: string): MigrationFile[] {
       throw new Error(`Duplicate migration numeric prefix: ${match[1]}`);
     seenPrefixes.add(match[1]);
     const migrationPath = path.join(directory, entry.name);
+    const content = fs.readFileSync(migrationPath, 'utf8');
     return {
       version: entry.name,
-      checksum: checksumMigration(fs.readFileSync(migrationPath, 'utf8')),
+      checksum: checksumMigration(content),
+      accepted: acceptedChecksums(entry.name, content),
       path: migrationPath,
       numericPrefix: Number(match[1]),
     };
@@ -173,7 +199,7 @@ function verifyAppliedMigrations(
     if (!row.checksum || !/^[a-f0-9]{64}$/.test(row.checksum))
       throw new Error(`Applied migration ${row.version} has invalid checksum metadata`);
     if (migration) {
-      if (row.checksum !== migration.checksum)
+      if (!migration.accepted.includes(row.checksum))
         throw new Error(`Applied migration ${row.version} has been modified`);
     } else if (prefix <= latestLocalPrefix) {
       throw new Error(`Applied migration file is missing: ${row.version}`);
@@ -236,6 +262,23 @@ function migrateDatabase(
     }
   }
   return appliedCount;
+}
+
+/** Migrations an existing database still needs. Read-only; safe while the server runs. */
+export function pendingMigrations(dbPath: string, directory = defaultMigrationsDir()): string[] {
+  const migrations = readMigrationFiles(directory);
+  if (!fs.existsSync(dbPath)) return migrations.map((migration) => migration.version);
+  const db = openSqlite(dbPath, { readOnly: true });
+  try {
+    const applied = new Set(
+      (db.prepare('SELECT version FROM schema_migrations').all() as Array<{ version: string }>).map(
+        (row) => row.version,
+      ),
+    );
+    return migrations.map((migration) => migration.version).filter((v) => !applied.has(v));
+  } finally {
+    db.close();
+  }
 }
 
 export function initializeDatabase(options: DatabaseOptions = {}): DatabaseSync {

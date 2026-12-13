@@ -47,6 +47,12 @@ export class McpPermissionEngine {
     if (!access) throw new Error('CLIENT_REVOKED');
     return intersectAccess(context.mcpAccess, access);
   }
+  /** Removing or reordering existing content, whatever the tool is called. */
+  static async enforceDestructive() {
+    const access = await this.enforce();
+    if (access && !access.permissions?.includes('playlist.destructive'))
+      throw new Error('PERMISSION_NOT_GRANTED');
+  }
   static async enforceWrite(connections: string[] = [], destructive = false) {
     if (toolContext.get()?.writeAllowed === false) throw new Error('PERMISSION_NOT_GRANTED');
     const access = await this.enforce(undefined, connections);

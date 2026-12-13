@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 export const APP_NAME = 'JamRelay';
@@ -57,6 +58,23 @@ const optionalUrl = z.preprocess(
   z.string().url().optional(),
 );
 
+/** Express `trust proxy` value, or undefined when the text is not understood. */
+export function trustProxySetting(value: string): boolean | number | string[] | undefined {
+  const text = value.trim().toLowerCase();
+  if (text === 'false' || text === '') return false;
+  // "true" used to trust the whole chain, which lets clients spoof their address.
+  if (text === 'true') return 1;
+  if (/^\d{1,2}$/.test(text)) return Number(text);
+  const list = text.split(',').map((entry) => entry.trim());
+  return list.every(
+    (entry) =>
+      ['loopback', 'linklocal', 'uniquelocal'].includes(entry) ||
+      isIP(entry.split('/')[0] ?? '') > 0,
+  )
+    ? list
+    : undefined;
+}
+
 const schema = z.object({
   SPOTIFY_CLIENT_ID: optionalNonEmpty,
   SPOTIFY_CLIENT_SECRET: optionalNonEmpty,
@@ -78,7 +96,7 @@ const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(DEFAULT_PORT),
   HOST: z.string().default('0.0.0.0'),
   PUBLIC_BASE_URL: z.string().url(),
-  LOG_LEVEL: z.string().default('info'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   JAMRELAY_TOOLSET: z
     .enum([
       'essential',
@@ -94,7 +112,9 @@ const schema = z.object({
       'dangerous',
       'all',
     ])
-    .default('essential'),
+    // Releases up to 1.2.0 exposed everything; upgrades must not hide tools.
+    // `jamrelay setup` writes "essential" for new installations.
+    .default('all'),
   MCP_AUTH_MODE: z.enum(['none', 'bearer']).default('none'),
   MCP_API_KEY: optionalNonEmpty,
 
@@ -111,7 +131,23 @@ const schema = z.object({
   // automatically. Operators can set this to false and use only pre-registration.
   MCP_OAUTH_DCR_ENABLED: z.enum(['true', 'false']).default('true'),
 
-  TRUST_PROXY: z.string().default('false'),
+  // false, true (one proxy hop), a hop count, or a comma separated list of proxy addresses.
+  TRUST_PROXY: z
+    .string()
+    .default('false')
+    .refine((value) => trustProxySetting(value) !== undefined, {
+      message: 'use false, true, a hop count, or proxy IP addresses / subnets',
+    }),
+  // Extra browser origins allowed to call /mcp, besides PUBLIC_BASE_URL and loopback.
+  MCP_ALLOWED_ORIGINS: optionalNonEmpty,
+  // Permissions of the static MCP_API_KEY when it is first used.
+  MCP_API_KEY_SCOPE: z.enum(['full', 'read']).default('full'),
+  // Every mutation is refused and hidden while enabled.
+  JAMRELAY_SAFE_MODE: z.enum(['true', 'false']).default('false'),
+  // Enables GET /metrics for callers presenting this bearer token.
+  METRICS_TOKEN: optionalNonEmpty,
+  // Raise to 50 only for apps with extended quota; see the Spotify February 2026 changes.
+  SPOTIFY_SEARCH_PAGE_SIZE: z.coerce.number().int().min(1).max(50).default(10),
   SPOTIFY_MARKET: z.string().length(2).default('PL'),
   SPOTIFY_READ_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(12),
   PLAYLIST_READ_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(8),

@@ -8,7 +8,9 @@ export function normalizePlaylistTrack(
 ): NormalizedPlaylistTrack | null {
   const x = item?.item ?? item;
   const metadata = x?.metadata ?? {};
-  if (!x || (x.type && x.type !== 'track') || (!x.uri && !metadata.providerUri)) return null;
+  // Local files cannot be written back through the Web API, so they count as unavailable.
+  if (!x || x.is_local || (x.type && x.type !== 'track') || (!x.uri && !metadata.providerUri))
+    return null;
   const title = String(x.name ?? ''),
     artists = Array.isArray(x.artists) ? x.artists : [],
     album = x.album ?? {};

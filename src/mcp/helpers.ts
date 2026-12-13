@@ -1,3 +1,4 @@
+import { ApiError } from '../http/errors.js';
 import { McpPermissionEngine } from './permissions.js';
 import * as z from 'zod/v4';
 import { parseProviderIdentifier } from '../providers/identifiers.js';
@@ -68,6 +69,12 @@ function compact(x: any) {
     external_url: x.external_urls?.spotify,
   };
 }
+/** Job as shown to clients: no authorization records, and the phase folded into the status. */
+function publicJob(job: any) {
+  const { authorization: _authorization, ownerClientId: _owner, ...rest } = job;
+  const waitingForCommit = rest.status === 'running' && rest.payload?.phase === 'ready_to_commit';
+  return waitingForCommit ? { ...rest, status: 'ready_to_commit' } : rest;
+}
 export function registerAdvanced(
   s: any,
   c: ProviderHttpClient,
@@ -80,13 +87,14 @@ export function registerAdvanced(
   const stateReader = playlists ? new PlaylistStateReader(playlists) : undefined;
   const get = (p: string) => c.request<any>(p);
   const pid = (a: any) => parseProviderIdentifier(a.playlist_id, 'spotify', 'playlist').id;
-  const allPlaylistItems = async (idValue: string) => {
+  const allPlaylistItems = async (idValue: string, fresh = false) => {
     if (stateReader) {
-      const state = await stateReader.read(idValue, {
-        provider: 'spotify',
-        connection_id: toolContext.get()?.mcpAccess?.connectionIds?.[0],
-      });
-      return state.items;
+      const state = await stateReader.read(
+        idValue,
+        { provider: 'spotify', connection_id: toolContext.get()?.mcpAccess?.connectionIds?.[0] },
+        { fresh },
+      );
+      return state.items as any[];
     }
     const all: any[] = [];
     const seen = new Set<number>();
@@ -117,21 +125,16 @@ export function registerAdvanced(
     }
     return all;
   };
-  const restoreSnapshot = async (playlistId: string, items: any[]) => {
-    const uris = items.map((x) => x.item?.uri).filter(Boolean);
-    await c.json('/playlists/' + playlistId + '/items', { uris: uris.slice(0, 100) }, 'PUT');
-    for (const part of chunks(uris.slice(100)))
-      await c.json('/playlists/' + playlistId + '/items', { uris: part });
-  };
-  const playlistState = async (playlistId: string) => {
+  const playlistState = async (playlistId: string, fresh = false) => {
     const state = stateReader
-      ? await stateReader.read(playlistId, {
-          provider: 'spotify',
-          connection_id: toolContext.get()?.mcpAccess?.connectionIds?.[0],
-        })
+      ? await stateReader.read(
+          playlistId,
+          { provider: 'spotify', connection_id: toolContext.get()?.mcpAccess?.connectionIds?.[0] },
+          { fresh },
+        )
       : undefined;
     const meta: any = state?.playlist ?? (await get('/playlists/' + playlistId));
-    const raw = state?.items ?? (await allPlaylistItems(playlistId)),
+    const raw = (state?.items as any[]) ?? (await allPlaylistItems(playlistId, fresh)),
       normalized = normalizePlaylistItems(raw);
     return { meta, raw, ...normalized };
   };
@@ -195,6 +198,7 @@ export function registerAdvanced(
     state: any,
     after: NormalizedPlaylistTrack[],
     plan: any,
+    options: { allowEmpty?: boolean } = {},
   ) => {
     const apiBefore = c.getApiCallMetrics?.();
     const apiDelta = () =>
@@ -203,9 +207,8 @@ export function registerAdvanced(
         : { total: 0, by_endpoint: {} };
     const startedAt = Date.now();
     const service = new PlaylistMutationService({
-      read: () => playlistState(playlistId),
+      read: () => playlistState(playlistId, true),
       write: (uris) => replaceUris(playlistId, uris),
-      restore: (raw) => restoreSnapshot(playlistId, raw),
       snapshot: (snapshotState, reason) => stateSnapshot(playlistId, snapshotState as any, reason),
       invalidate: () => invalidatePlaylistStateCache(playlistId),
       record: (record) =>
@@ -225,6 +228,7 @@ export function registerAdvanced(
       operation,
       state,
       after.map((x) => x.uri!).filter(Boolean),
+      { lockKey: playlistId, ...options },
     );
     return {
       plan,
@@ -238,6 +242,7 @@ export function registerAdvanced(
               rollback_attempted: result.partialFailure.rollbackAttempted,
               rollback_succeeded: result.partialFailure.rollbackSucceeded,
               rollback_error: result.partialFailure.rollbackError,
+              recovery: result.partialFailure.recovery,
             },
           }
         : { verification: result.verification }),
@@ -392,7 +397,11 @@ export function registerAdvanced(
         plan = operationPlan(snap.playlistId, 'restore_snapshot', x.tracks, after);
       return a.dry_run
         ? planOutput(plan)
-        : text(await executePlan(snap.playlistId, 'restore_snapshot', x, after, plan));
+        : text(
+            await executePlan(snap.playlistId, 'restore_snapshot', x, after, plan, {
+              allowEmpty: true,
+            }),
+          );
     },
   );
   s.registerTool(
@@ -425,7 +434,9 @@ export function registerAdvanced(
                 ({ uri, position, originalIndex: position, id: uri.split(':').pop() }) as any,
             ),
             plan = operationPlan(pid(a), 'undo', x.tracks, after);
-          return a.dry_run ? plan : executePlan(pid(a), 'undo', x, after, plan);
+          return a.dry_run
+            ? plan
+            : executePlan(pid(a), 'undo', x, after, plan, { allowEmpty: true });
         })(),
       );
     },
@@ -554,7 +565,7 @@ export function registerAdvanced(
     },
     async (a: any) => {
       if (a.max_share == null && a.max_tracks_per_artist == null)
-        throw new Error('At least one artist limit is required.');
+        throw new ApiError(400, 'ARTIST_LIMIT_REQUIRED', 'Set max_share or max_tracks_per_artist.');
       const x = await playlistState(pid(a)),
         counts = new Map<string, number>(),
         remove = new Set<string>();
@@ -781,7 +792,8 @@ export function registerAdvanced(
     })
     .refine((x) => Boolean(x.id || x.uri || (x.title && x.artist)), {
       message: 'Each track needs id/uri or title and artist',
-    });
+    })
+    .describe('One track: give id or uri, or both title and artist.');
   async function resolve(list: any[]) {
     const searchable = list.filter((x) => !x.id && !x.uri);
     const batch = await resolver.resolveMany(searchable, {
@@ -884,7 +896,7 @@ export function registerAdvanced(
     let existing = new Set<string>();
     if (a.skip_existing)
       existing = new Set(
-        (await allPlaylistItems(pid(a))).map((x: any) => x.item?.uri).filter(Boolean),
+        (await allPlaylistItems(pid(a), true)).map((x: any) => x.item?.uri).filter(Boolean),
       );
     const filtered = report.filter((x) => x.status === 'matched' && !existing.has(x.uri));
     const summary = counts(report, existing);
@@ -941,7 +953,7 @@ export function registerAdvanced(
       const resolverMetrics = resolver.getLastBatchMetrics();
       let existing = new Set<string>();
       if (a.skip_existing) {
-        const items = await allPlaylistItems(pid(a));
+        const items = await allPlaylistItems(pid(a), true);
         existing = new Set(items.map((x: any) => x.item?.uri).filter(Boolean));
       }
       const filtered = report.filter((x) => x.status === 'matched' && !existing.has(x.uri));
@@ -1035,7 +1047,8 @@ export function registerAdvanced(
     },
     async (a: any) => {
       const idValue = pid(a),
-        items = await allPlaylistItems(idValue);
+        state = await playlistState(idValue, true),
+        items = state.raw as any[];
       const unsafe = items.filter((x: any) => !x.item?.uri || x.item?.is_local);
       if (unsafe.length)
         return text({
@@ -1060,21 +1073,19 @@ export function registerAdvanced(
         }
       }
       if (!a.dry_run && duplicates.length) {
-        const result = await writeChunks(
-          'deduplicate_playlist',
+        const after = keep.map((uri, position) => ({ uri, position }) as any);
+        const result = await executePlan(
           idValue,
-          keep,
-          async (part, index) =>
-            c.json(
-              '/playlists/' + idValue + '/items',
-              { uris: part },
-              index === 0 ? 'PUT' : 'POST',
-            ),
-          { rollback: () => restoreSnapshot(idValue, items) },
+          'deduplicate',
+          state,
+          after,
+          operationPlan(idValue, 'deduplicate', state.tracks, after),
         );
+        const failed = 'partial_failure' in result;
         return text({
+          ok: !failed,
           original_count: items.length,
-          resulting_count: keep.length,
+          resulting_count: failed ? items.length : keep.length,
           duplicate_count: duplicates.length,
           duplicate_entries: duplicates,
           changes: 'replace with first-occurrence ordered sequence',
@@ -1191,7 +1202,10 @@ export function registerAdvanced(
           limit: z.number().int().min(1).max(100).default(25),
         },
       },
-      async (a: any) => text(getJob(a.job_id, a.offset, a.limit) ?? { error: 'job_not_found' }),
+      async (a: any) => {
+        const job = getJob(a.job_id, a.offset, a.limit);
+        return text(job ? publicJob(job) : { error: 'job_not_found' });
+      },
     );
   if (includeStateTools)
     s.registerTool(
@@ -1205,7 +1219,11 @@ export function registerAdvanced(
         },
       },
       async (a: any) =>
-        text({ jobs: listJobs(a.offset, a.limit), offset: a.offset, limit: a.limit }),
+        text({
+          jobs: listJobs(a.offset, a.limit).map(publicJob),
+          offset: a.offset,
+          limit: a.limit,
+        }),
     );
   if (includeStateTools)
     s.registerTool(
@@ -1548,12 +1566,18 @@ export function registerAdvanced(
         title: 'Get rate limit status',
         description: 'Inspect persisted provider rate-limit scopes.',
         inputSchema: {
-          provider: z.string().default('spotify'),
+          provider: z.string().optional(),
           scope: z.string().optional(),
           connection_id: z.string().optional(),
         },
       },
-      async (a: any) => text(getRateLimitStatus(a.provider, a.scope, a.connection_id ?? 'default')),
+      async (a: any) => {
+        // Connections are named "<provider>-default"; the Spotify client records as "default".
+        const provider = a.provider ?? a.connection_id?.split('-default')[0] ?? 'spotify';
+        const connection =
+          !a.connection_id || a.connection_id === 'spotify-default' ? 'default' : a.connection_id;
+        return text(getRateLimitStatus(provider, a.scope, connection));
+      },
     );
   if (includeStateTools)
     s.registerTool(

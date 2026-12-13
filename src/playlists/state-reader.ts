@@ -18,9 +18,16 @@ export type PlaylistState = {
   metrics: { providerCalls: number; pagesFetched: number; cacheHit: boolean };
 };
 
-type CacheEntry = { revision: string | null; fetchedAt: number; state: PlaylistState };
+type CacheEntry = { revision: string; state: PlaylistState };
+export type ReadStateOptions = {
+  /** Ignore the cache; required before any write. */ fresh?: boolean;
+};
+// Least-recently-used, bounded. An entry is only served when the provider reports the
+// same revision: without a revision there is no safe way to know it is still current.
 const playlistCache = new Map<string, CacheEntry>();
-const UNKNOWN_REVISION_TTL_MS = 30_000;
+const stats = { hits: 0, misses: 0, evictions: 0 };
+const maxEntries = () => Math.max(0, Number(process.env.PLAYLIST_CACHE_MAX_ENTRIES ?? 50));
+export const playlistCacheStats = () => ({ ...stats, entries: playlistCache.size });
 const DEFAULT_READ_CONCURRENCY = 8;
 const cloneState = (state: PlaylistState): PlaylistState => {
   try {
@@ -54,7 +61,10 @@ const nextOptions = (next: string, current: Record<string, unknown>) => {
 };
 const revisionOf = (playlist: any): string | null => {
   const value =
-    playlist?.providerRevision ?? playlist?.metadata?.providerRevision ?? playlist?.snapshot_id;
+    playlist?.providerRevision ??
+    playlist?.metadata?.providerRevision ??
+    playlist?.metadata?.providerSnapshotId ??
+    playlist?.snapshot_id;
   return value == null ? null : String(value);
 };
 
@@ -62,7 +72,11 @@ const revisionOf = (playlist: any): string | null => {
 export class PlaylistStateReader {
   constructor(private readonly gateway: PlaylistGateway) {}
 
-  async read(playlistId: string, target: PlaylistWriteTarget = {}): Promise<PlaylistState> {
+  async read(
+    playlistId: string,
+    target: PlaylistWriteTarget = {},
+    options: ReadStateOptions = {},
+  ): Promise<PlaylistState> {
     const resolved =
       typeof (this.gateway as any).resolveReadTarget === 'function'
         ? this.gateway.resolveReadTarget(target as Record<string, unknown>)
@@ -71,14 +85,16 @@ export class PlaylistStateReader {
     const connectionId = resolved?.summary.connectionId ?? target.connection_id ?? 'unknown';
     const singleflight = toolContext.get()?.singleflight;
     const key = `playlist-state:${provider}:${connectionId}:${playlistId}`;
+    if (options.fresh) return this.readUnshared(playlistId, target, true);
     return singleflight
-      ? singleflight.do(key, () => this.readUnshared(playlistId, target))
-      : this.readUnshared(playlistId, target);
+      ? singleflight.do(key, () => this.readUnshared(playlistId, target, false))
+      : this.readUnshared(playlistId, target, false);
   }
 
   private async readUnshared(
     playlistId: string,
     target: PlaylistWriteTarget,
+    fresh: boolean,
   ): Promise<PlaylistState> {
     const connection =
       typeof (this.gateway as any).resolveReadTarget === 'function'
@@ -97,15 +113,12 @@ export class PlaylistStateReader {
     const playlist = await this.gateway.get(playlistId, resolvedTarget);
     const cacheKey = `playlist-state:${resolvedTarget.provider}:${resolvedTarget.connection_id}:${playlistId}`;
     const revision = revisionOf(playlist);
-    const cached = playlistCache.get(cacheKey);
+    const cached = fresh ? undefined : playlistCache.get(cacheKey);
     let usedParallelPages = false;
-    if (
-      cached &&
-      Array.isArray(cached.state.items) &&
-      typeof cached.state.totalCount === 'number' &&
-      ((revision !== null && cached.revision === String(revision)) ||
-        (revision === null && Date.now() - cached.fetchedAt < UNKNOWN_REVISION_TTL_MS))
-    )
+    if (cached && revision !== null && cached.revision === revision) {
+      stats.hits++;
+      playlistCache.delete(cacheKey);
+      playlistCache.set(cacheKey, cached);
       return {
         ...cloneState(cached.state),
         playlist,
@@ -113,6 +126,8 @@ export class PlaylistStateReader {
         cacheProvenance: 'cache_hit',
         metrics: { ...cached.state.metrics, providerCalls: 1, cacheHit: true },
       };
+    }
+    stats.misses++;
     const items: unknown[] = [];
     let options: Record<string, unknown> = {
       connection_id: resolvedTarget.connection_id,
@@ -203,17 +218,19 @@ export class PlaylistStateReader {
       },
       metrics: { providerCalls: pagesFetched + 1, pagesFetched, cacheHit: false },
     };
-    playlistCache.set(cacheKey, {
-      revision: revision === null ? null : String(revision),
-      fetchedAt: Date.now(),
-      state: cloneState(state),
-    });
+    if (revision !== null && maxEntries() > 0) {
+      playlistCache.set(cacheKey, { revision, state: cloneState(state) });
+      while (playlistCache.size > maxEntries()) {
+        playlistCache.delete(playlistCache.keys().next().value!);
+        stats.evictions++;
+      }
+    }
     return state;
   }
 }
 
-export function invalidatePlaylistStateCache(playlistId: string, target: PlaylistWriteTarget = {}) {
-  playlistCache.delete(
-    `playlist-state:${target.provider ?? ''}:${target.connection_id ?? ''}:${playlistId}`,
-  );
+/** Drops every cached view of a playlist, whichever connection read it. */
+export function invalidatePlaylistStateCache(playlistId: string) {
+  for (const key of playlistCache.keys())
+    if (key.endsWith(`:${playlistId}`)) playlistCache.delete(key);
 }

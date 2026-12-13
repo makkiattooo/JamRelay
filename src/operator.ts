@@ -13,9 +13,12 @@ import {
   getDatabase,
   getDatabasePath,
   getDatabaseStatus,
+  getExpectedSchemaVersion,
+  pendingMigrations,
 } from './db/database.js';
 import { listJobs, getJob, cancelJob, resumeJob, listStateDiagnostics } from './db/jobs.js';
 import { McpOAuthStore } from './mcp/oauth.js';
+import { listAudit } from './db/audit.js';
 import { EncryptedCredentialStore } from './providers/credential-store.js';
 import { createApplicationBackup, listApplicationBackups } from './runtime/backup.js';
 
@@ -41,12 +44,122 @@ export async function runOperator(
 ): Promise<number> {
   const json = args.includes('--json');
   const words = args.filter((x) => x !== '--json');
-  const [group, action, value] = words;
+  // `jamrelay restore NAME` is shorthand for `jamrelay backup restore NAME`.
+  const [group, action, value] = words[0] === 'restore' ? ['backup', ...words] : words;
   const dataDir = resolve(process.env.JAMRELAY_DATA_DIR?.trim() || 'data');
   const oauthPath = process.env.MCP_OAUTH_STORE_PATH || join(dataDir, 'mcp-oauth.json');
   const credentialPath =
     process.env.PROVIDER_CREDENTIAL_STORE_PATH || join(dataDir, 'provider-credentials.json');
   try {
+    // Restore replaces the database, so it must run before anything opens it.
+    if (group === 'backup' && action === 'restore') {
+      if (!value || !words.includes('--yes')) throw new Error('USAGE');
+      const { lockInstallation } = await import('./runtime/installation.js');
+      const { restoreApplicationBackup } = await import('./runtime/backup.js');
+      const unlock = await lockInstallation(installationPaths().config);
+      try {
+        const base = join(dataDir, 'backups');
+        const restored = await restoreApplicationBackup({
+          backupDir: resolve(base, value),
+          databasePath: getDatabasePath(),
+          files: [
+            { name: 'provider-credentials.json', path: credentialPath },
+            { name: 'mcp-oauth.json', path: oauthPath },
+            {
+              name: 'mcp-oauth-clients.json',
+              path: process.env.MCP_OAUTH_CLIENTS_PATH || join(dataDir, 'mcp-oauth-clients.json'),
+            },
+          ],
+          latestMigration: getExpectedSchemaVersion(),
+          safetyDir: join(base, `pre-restore-${new Date().toISOString().replace(/[.:]/g, '-')}`),
+        });
+        output(JSON.stringify(restored, null, 2));
+        return 0;
+      } catch (error) {
+        // Restore messages name the problem and contain no secrets.
+        output(JSON.stringify({ error: 'RESTORE_FAILED', message: (error as Error).message }));
+        return 1;
+      } finally {
+        unlock();
+      }
+    }
+    // Used by the updater: applies migrations and state upgrades, then exits.
+    if (group === 'migrate') {
+      const { getConfig } = await import('./config.js');
+      const { prepareUpgrade } = await import('./runtime/upgrade.js');
+      const config = getConfig();
+      await prepareUpgrade(config, { info() {}, warn() {} });
+      initializeDatabase({ dataDir: config.JAMRELAY_DATA_DIR, dbPath: config.JAMRELAY_DB_PATH });
+      output(JSON.stringify({ migrated: getDatabaseStatus() }));
+      return 0;
+    }
+    if (group === 'upgrade' && action === 'check') {
+      const pending = pendingMigrations(getDatabasePath());
+      output(
+        JSON.stringify(
+          {
+            version: APP_VERSION,
+            database: getDatabasePath(),
+            pending_migrations: pending,
+            backup_before_migration: pending.length > 0,
+            owner_secret_ok: (process.env.MCP_OAUTH_OWNER_SECRET?.length ?? 0) >= 32,
+            encryption_key_ok:
+              Buffer.from(process.env.TOKEN_ENCRYPTION_KEY ?? '', 'base64').length === 32,
+          },
+          null,
+          2,
+        ),
+      );
+      return 0;
+    }
+    if (group === 'version') {
+      output(APP_VERSION);
+      return 0;
+    }
+    if (group === 'config' && action === 'validate') {
+      const { validateSettings } = await import('./runtime/setup.js');
+      try {
+        validateSettings(process.env as Record<string, string>);
+      } catch (error) {
+        const issues = (error as { issues?: Array<{ path: unknown[]; message: string }> }).issues;
+        output(
+          JSON.stringify({
+            valid: false,
+            problems: issues
+              ? issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+              : [(error as Error).message],
+          }),
+        );
+        return 1;
+      }
+      output(JSON.stringify({ valid: true }));
+      return 0;
+    }
+    if (group === 'tools' && action === 'list') {
+      const { registerTools } = await import('./mcp/tools.js');
+      const { getToolSecurityMetadata } = await import('./mcp/tool-manifest.js');
+      const names: string[] = [];
+      registerTools(
+        { registerTool: (name: string) => void names.push(name) } as never,
+        {} as never,
+        undefined,
+        true,
+        undefined,
+        (process.env.JAMRELAY_TOOLSET || 'essential') as never,
+      );
+      output(
+        JSON.stringify(
+          names.map((name) => ({
+            name,
+            permission: getToolSecurityMetadata(name)!.permission,
+            read_only: getToolSecurityMetadata(name)!.readOnly,
+          })),
+          null,
+          2,
+        ),
+      );
+      return 0;
+    }
     initializeDatabase();
     let result: unknown;
     if (group === 'status')
@@ -67,6 +180,7 @@ export async function runOperator(
           .map((k) => k.split('_CLIENT_ID')[0].toLowerCase()),
       };
     else if (group === 'diagnostics') result = listStateDiagnostics();
+    else if (group === 'audit' && action === 'list') result = listAudit(Number(value) || 100);
     else if (group === 'connections' && action === 'list') {
       const records = await new EncryptedCredentialStore(credentialPath).list();
       result = records.map((r) => ({
@@ -280,7 +394,7 @@ export async function runOperator(
         error: code,
         message: (json ? (s: string) => s : knownMessage)(
           code === 'USAGE'
-            ? 'Usage: operator status | connections list | clients list/show ID/permissions [set] ID/revoke ID | clients policy [set --permissions CSV --tools all/CSV] | jobs list/inspect/cancel/resume ID | diagnostics | backup create/list [--json]'
+            ? 'Usage: operator status | connections list | clients list/show ID/permissions [set] ID/revoke ID | clients policy [set --permissions CSV --tools all/CSV] | jobs list/inspect/cancel/resume ID | diagnostics | backup create/list | backup restore NAME --yes | upgrade check | config validate | tools list | audit list | version [--json]'
             : 'Operation failed; verify configuration and local file permissions. No secrets are printed.',
         ),
       }),
