@@ -33,3 +33,4 @@ cli-state.json.lock/
 *.tgz
 .deploy.env
 dist-release/
+/docs/audit/
