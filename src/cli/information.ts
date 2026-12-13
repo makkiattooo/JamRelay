@@ -8,7 +8,7 @@ import { plainText } from './metadata.js';
 
 export const informationCommands = ['info', 'update', 'changelog', 'notices', 'notifications'];
 const usage =
-  'Usage: jamrelay info [--json] | update [check [--refresh|--offline] [--json] | channel [stable|beta]] | changelog [--latest|--version X] [--json] | notices [--all] [--refresh|--offline] [--json] | notices read/dismiss ID | notifications status/enable/disable';
+  'Usage: jamrelay info [--json] | update [check [--refresh|--offline] [--json] | channel [stable|beta|nightly]] | changelog [--latest|--version X] [--json] | notices [--all] [--refresh|--offline] [--json] | notices read/dismiss ID | notifications status/enable/disable';
 function ensure(condition: boolean): asserts condition {
   if (!condition) throw new Error('USAGE');
 }
@@ -86,10 +86,12 @@ export async function runInformation(args: string[]): Promise<number> {
       };
     } else if (command === 'update') {
       if (words[0] === 'channel') {
-        ensure(words.length <= 2 && (!words[1] || ['stable', 'beta'].includes(words[1])));
+        ensure(
+          words.length <= 2 && (!words[1] || ['stable', 'beta', 'nightly'].includes(words[1])),
+        );
         if (words[1])
           await changeState((s) => {
-            s.channel = words[1] as 'stable' | 'beta';
+            s.channel = words[1] as 'stable' | 'beta' | 'nightly';
           });
         result = { channel: readState().channel };
       } else {

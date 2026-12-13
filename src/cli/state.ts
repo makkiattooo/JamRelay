@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { installationPaths, lockInstallation } from '../runtime/installation.js';
 
-export const channelSchema = z.enum(['stable', 'beta']);
+export const channelSchema = z.enum(['stable', 'beta', 'nightly']);
 export const connectivityMethodSchema = z.enum([
   'local',
   'local-network',

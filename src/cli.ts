@@ -38,10 +38,13 @@ ${t('Usage')}: jamrelay <command>
   connections list
   clients list | clients show ID | clients permissions [set] ID | clients policy | clients revoke ID
   jobs list | jobs inspect/cancel/resume ID
-  diagnostics
-  backup create | backup list
+  diagnostics | audit list | tools list | version
+  config validate | upgrade check
+  backup create | backup list | restore NAME --yes
   info [--json]
-  update [check [--refresh|--offline] | channel [stable|beta]]
+  update [--check|--dry-run] [--yes] [--channel C] [--version X] | update history|register
+  update check [--refresh|--offline] | update channel [stable|beta|nightly]
+  rollback [--yes] [--restore-data]
   changelog [--latest|--version X] [--json]
   notices [--refresh|--offline] [--all] | notices read/dismiss ID
   notifications status/enable/disable
@@ -257,6 +260,13 @@ async function dispatchCli(args: string[]) {
     return 1;
   }
   try {
+    // `update check` and `update channel` stay informational; everything else installs.
+    if (
+      command === 'rollback' ||
+      (command === 'update' &&
+        !['check', 'channel', '--refresh', '--offline'].includes(rest[0] ?? ''))
+    )
+      return await (await import('./update/cli.js')).runUpdateCommand(command, rest);
     if (['info', 'update', 'changelog', 'notices', 'notifications'].includes(command)) {
       const information = await import('./cli/information.js');
       const code = await information.runInformation(args);
@@ -266,6 +276,10 @@ async function dispatchCli(args: string[]) {
     if (command === 'owner' && rest.length === 1 && rest[0] === 'password') {
       await (await import('./runtime/setup.js')).setOwnerPassword();
       return 0;
+    }
+    if (command === 'config' && rest[0] === 'validate') {
+      loadInstallation();
+      return await (await import('./operator.js')).runOperator(args);
     }
     if (command === 'setup' || command === 'config') {
       if (rest.some((s) => s !== '--yes')) {
@@ -361,6 +375,12 @@ async function dispatchCli(args: string[]) {
         'jobs',
         'diagnostics',
         'backup',
+        'restore',
+        'upgrade',
+        'tools',
+        'audit',
+        'version',
+        'migrate',
       ].includes(command)
     ) {
       const t = translator(currentLanguage());
@@ -402,7 +422,8 @@ async function dispatchCli(args: string[]) {
         if (!isInstallationConfigured(paths.config))
           throw new Error('Setup did not save the required server security settings.');
       }
-      const unlock = await lockInstallation(paths.config);
+      // A killed server leaves its lock for up to 30 s; a live one keeps refreshing it.
+      const unlock = await lockInstallation(paths.config, process.stdin.isTTY ? 0 : 40_000);
       process.once('exit', unlock);
       try {
         if (

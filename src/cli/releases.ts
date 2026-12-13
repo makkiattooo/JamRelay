@@ -179,7 +179,7 @@ export async function updateSummary(options: FetchOptions = {}) {
       3 * 1048576,
     );
     if (result.data) {
-      const selected = selectNpm(result.data, channel);
+      const selected = selectNpm(result.data, channel === 'stable' ? 'stable' : 'beta');
       latest = selected.candidate;
       verified = selected.verified;
     }
@@ -201,7 +201,8 @@ export async function updateSummary(options: FetchOptions = {}) {
     if (latest) command = `docker pull ghcr.io/makkiattooo/jamrelay:${latest}`;
   } else {
     result = await publishedReleases(options);
-    const candidate = result.data && selectRelease(result.data, channel);
+    const candidate =
+      result.data && selectRelease(result.data, channel === 'stable' ? 'stable' : 'beta');
     if (candidate) {
       latest = semver.valid(candidate.tag_name);
       releaseUrl = candidate.html_url;
