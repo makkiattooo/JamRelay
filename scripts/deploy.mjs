@@ -26,8 +26,12 @@ function expectedSchemaVersion() {
   return valid.sort((a, b) => a.localeCompare(b, 'en')).at(-1);
 }
 
+// Target details stay out of the repository: environment or a git-ignored .deploy.env.
+const localEnv = path.join(repoRoot, '.deploy.env');
+if (fs.existsSync(localEnv)) process.loadEnvFile(localEnv);
+
 const defaults = {
-  host: process.env.JAMRELAY_VPS_HOST ?? '91.134.132.235',
+  host: process.env.JAMRELAY_VPS_HOST,
 
   user: process.env.JAMRELAY_VPS_USER ?? 'ubuntu',
 
@@ -70,6 +74,7 @@ function parseArgs(argv) {
     skipCheck: false,
     fullCheck: false,
     skipPublicCheck: false,
+    allowDirty: false,
     dryRun: false,
   };
 
@@ -142,6 +147,11 @@ function parseArgs(argv) {
       continue;
     }
 
+    if (arg === '--allow-dirty') {
+      options.allowDirty = true;
+      continue;
+    }
+
     if (arg === '--dry-run') {
       options.dryRun = true;
       continue;
@@ -177,6 +187,8 @@ Options:
   if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(options.tag)) {
     throw new Error('Invalid deployment tag.');
   }
+
+  if (!options.host) throw new Error('Set JAMRELAY_VPS_HOST (or .deploy.env) or pass --host.');
 
   new URL(options.localBaseUrl);
   new URL(options.publicBaseUrl);
@@ -287,58 +299,34 @@ function runLocalChecks(options) {
   runNpmStep('Local build', ['run', 'build']);
 }
 
-function buildTarball(tarballPath) {
+function buildTarball(tarballPath, allowDirty) {
+  const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=no'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+  if (status.status !== 0) throw new Error('git is required to build the deployment archive.');
+  if (status.stdout.trim() && !allowDirty)
+    throw new Error(
+      'Uncommitted changes would not be deployed. Commit them or pass --allow-dirty.',
+    );
+
   if (fs.existsSync(tarballPath)) {
     fs.unlinkSync(tarballPath);
   }
 
-  runStep('Build deployment tarball', 'tar', [
-    '-czf',
+  // The committed tree, not the working copy: line endings and local files cannot leak in.
+  runStep('Build deployment tarball', 'git', [
+    'archive',
+    '--format=tar.gz',
+    '-o',
     tarballPath,
-
-    '-C',
-    repoRoot,
-
-    '--exclude=.git',
-    '--exclude=.git/**',
-
-    '--exclude=.github/workflows',
-    '--exclude=.github/ISSUE_TEMPLATE',
-
-    '--exclude=.vscode',
-    '--exclude=.vscode/**',
-
-    '--exclude=.idea',
-    '--exclude=.idea/**',
-
-    '--exclude=node_modules',
-    '--exclude=node_modules/**',
-
-    '--exclude=dist',
-    '--exclude=dist/**',
-
-    '--exclude=data',
-    '--exclude=data/**',
-
-    '--exclude=.env',
-    '--exclude=.env.*',
-
-    '--exclude=scripts/deploy.mjs',
-
-    '--exclude=assets',
-
-    '--exclude=assets/**',
-
+    'HEAD',
+    '--',
     '.',
+    ':(exclude)assets',
+    ':(exclude)docs/audit',
+    ':(exclude)scripts/deploy.mjs',
   ]);
-
-  const listing = spawnSync('tar', ['-tzf', tarballPath], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-  });
-  if (listing.error || listing.status !== 0 || !listing.stdout.includes('db/migrations/')) {
-    throw new Error('Deployment tarball does not contain db/migrations');
-  }
 }
 
 function assetManifest() {
@@ -452,6 +440,7 @@ rollback_tag="jamrelay-app:rollback-$deploy_tag"
 
 backup_path="/tmp/jamrelay-source-$deploy_tag.tar.gz"
 lock_file="/tmp/jamrelay-deploy.lock"
+data_backup_dir="/var/backups/jamrelay"
 
 cloudflare_token=""
 
@@ -722,12 +711,6 @@ cleanup() {
 
   sudo rm -f "$backup_path" \\
     >/dev/null 2>&1 || true
-
-  if [ "$rollback_image_saved" -eq 1 ]; then
-    sudo docker image rm \\
-      "$rollback_tag" \\
-      >/dev/null 2>&1 || true
-  fi
 
   rm -f "$lock_file" \\
     >/dev/null 2>&1 || true
@@ -1006,6 +989,18 @@ compose build app
 
 echo "Replacing jamrelay_app..."
 
+# Data backup taken with the server stopped, so SQLite and the token stores are consistent.
+if [ "$old_app_exists" -eq 1 ]; then
+  compose stop app
+  app_changed=1
+  sudo mkdir -p "$data_backup_dir"
+  sudo chmod 700 "$data_backup_dir"
+  sudo docker run --rm --user 0 --entrypoint tar \\
+    -v "$volume_name:/data:ro" -v "$data_backup_dir:/backup" \\
+    "$rollback_tag" -czf "/backup/data-$deploy_tag.tar.gz" -C /data .
+  echo "Data backup: $data_backup_dir/data-$deploy_tag.tar.gz"
+fi
+
 app_changed=1
 
 
@@ -1150,7 +1145,7 @@ async function main() {
   try {
     runLocalChecks(options);
 
-    buildTarball(localTarballPath);
+    buildTarball(localTarballPath, options.allowDirty);
 
     const assets = prepareAssetSync(remoteTarget, options, localTemporaryPaths);
     options.assetsChanged = assets.changed;

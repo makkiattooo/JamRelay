@@ -31,3 +31,5 @@ npm-audit.*
 cli-state.json
 cli-state.json.lock/
 *.tgz
+.deploy.env
+dist-release/

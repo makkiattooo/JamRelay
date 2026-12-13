@@ -9,6 +9,8 @@ RUN npm run build && npm prune --omit=dev --ignore-scripts
 FROM node:22.22.0-bookworm-slim
 WORKDIR /app
 ARG JAMRELAY_VERSION=development
+ARG JAMRELAY_COMMIT=unknown
+ENV JAMRELAY_COMMIT=$JAMRELAY_COMMIT
 LABEL org.opencontainers.image.title="JamRelay" \
       org.opencontainers.image.source="https://github.com/makkiattooo/JamRelay" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
