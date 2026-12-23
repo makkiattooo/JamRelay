@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.2.1 — 2026-12-23
+
+### Fixed
+
+- An installation configured by environment variables is recognized by `setup`, `config`, `doctor` and `owner password`, and its settings can be changed while the server runs.
+- Connecting a provider no longer copies environment values into the settings file.
+- The whole command line speaks the chosen language (English, Polish, German, French, Spanish), including errors, progress, diagnostics, updates and client setup.
+- Times, sizes and durations are printed for people; `--json` output is unchanged.
+- `doctor` separates critical problems, warnings and information; an optional provider, a missing optional Spotify permission or an older short owner secret no longer marks a working installation as broken.
+- The link to authorize Spotify again is shown when the saved credentials are kept.
+- `tools list` shows the tools the server really offers when no profile is set, and the setup wizard shows the real default background-read interval.
+
 ## 2.2.0 — 2026-12-23
 
 The command line was rebuilt. See the [command reference](https://makkiattooo.github.io/JamRelay/reference/cli).

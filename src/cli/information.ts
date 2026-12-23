@@ -4,6 +4,7 @@ import { updateSummary, changelog, installationInfo } from './releases.js';
 import { notices } from './notices.js';
 import { changeState, readState, cliPaths, cacheTtl } from './state.js';
 import { plainText } from './metadata.js';
+import { formatTime } from './format.js';
 
 const usage =
   'Usage: jamrelay info [--json] | update [check [--refresh|--offline] [--json] | channel [stable|beta|nightly]] | changelog [--latest|--version X] [--json] | notices [--all] [--refresh|--offline] [--json] | notices read/dismiss ID | notifications status/enable/disable';
@@ -27,10 +28,54 @@ export function format(result: any, command: string) {
         : '') + prose(prefix ? value.slice(prefix[0].length) : value)
     );
   };
-  if (command === 'info')
-    return `JamRelay — ${t('System Information')}\n\n${t('Application')}\n  ${t('Version')}:        ${result.application.version}\n  ${t('Channel')}:        ${result.application.channel}\n  ${t('Runtime')}:        Node.js ${result.application.runtime}\n  ${t('Platform')}:       ${result.application.platform}\n  ${t('Installation')}:   ${result.application.installation}\n\n${t('Configuration')}\n  ${t('Config file')}:    ${result.configuration.file}\n  ${t('Data directory')}: ${result.configuration.dataDirectory}\n  ${t('MCP endpoint')}:   ${result.configuration.mcpEndpoint ?? t('not configured')}\n  ${t('Database')}:       ${prose(result.configuration.database)}\n\n${t('Updates')}\n  ${t('Last check')}:     ${result.updates.checkedAt ?? t('never')}\n  ${t('Latest known')}:   ${result.updates.latest ?? t('unavailable')}\n  ${t('Source')}:         ${result.updates.source} (${t('not verified-current')})\n  ${t('Notices')}:        ${result.notices.count}\n\n${t('Commands')}\n  jamrelay doctor\n  jamrelay update check\n  jamrelay notices`;
+  // Labels differ in length per language, so the values are aligned here.
+  const fields = (rows: Array<[string, unknown]>, indent = '') => {
+    const width = Math.max(...rows.map(([label]) => label.length)) + 2;
+    return rows.map(([label, value]) => `${indent}${`${label}:`.padEnd(width)}${value}`).join('\n');
+  };
+  const when = (value: string | null | undefined) => (value ? formatTime(value) : t('never'));
+  if (command === 'info') {
+    const { application, configuration, updates, notices } = result;
+    return `JamRelay — ${t('System Information')}\n\n${t('Application')}\n${fields(
+      [
+        [t('Version'), application.version],
+        [t('Channel'), application.channel],
+        [t('Runtime'), `Node.js ${application.runtime}`],
+        [t('Platform'), application.platform],
+        [t('Installation'), application.installation],
+      ],
+      '  ',
+    )}\n\n${t('Configuration')}\n${fields(
+      [
+        [t('Config file'), configuration.file],
+        [t('Data directory'), configuration.dataDirectory],
+        [t('MCP endpoint'), configuration.mcpEndpoint ?? t('not configured')],
+        [t('Database'), prose(configuration.database)],
+      ],
+      '  ',
+    )}\n\n${t('Updates')}\n${fields(
+      [
+        [t('Last check'), when(updates.checkedAt)],
+        [t('Latest known'), updates.latest ?? t('unavailable')],
+        [t('Source'), `${updates.source} (${t('not verified-current')})`],
+        [t('Notices'), notices.count],
+      ],
+      '  ',
+    )}\n\n${t('Commands')}\n  jamrelay doctor\n  jamrelay update check\n  jamrelay notices`;
+  }
   if (command === 'update' && 'installed' in result)
-    return `JamRelay ${t('Update Manager')}\n\n${t('Installed version')}: ${result.installed}\n${t('Channel')}:           ${result.channel}\n${t('Installation')}:      ${result.installation}\n${t('Latest published')}:  ${result.latest ?? t('unavailable')}\n${t('State')}:             ${result.state}\n${t('Source')}:            ${result.source}${result.fresh ? ' (' + t('verified this request') + ')' : ' (' + t('not verified-current') + ')'}\n${t('Last check')}:        ${result.checkedAt ?? t('never')}\n\n${prose(result.message)}\n${result.releaseUrl ? '\n' + t('Release notes') + ': ' + result.releaseUrl + '\n' : ''}${result.command ? '\n' + t('Suggested command') + ':\n' + result.command + '\n' : ''}\n${guidance(result.guidance ?? '')}`;
+    return `JamRelay ${t('Update Manager')}\n\n${fields([
+      [t('Installed version'), result.installed],
+      [t('Channel'), result.channel],
+      [t('Installation'), result.installation],
+      [t('Latest published'), result.latest ?? t('unavailable')],
+      [t('State'), result.state],
+      [
+        t('Source'),
+        `${result.source} (${result.fresh ? t('verified this request') : t('not verified-current')})`,
+      ],
+      [t('Last check'), when(result.checkedAt)],
+    ])}\n\n${prose(result.message)}\n${result.releaseUrl ? '\n' + t('Release notes') + ': ' + result.releaseUrl + '\n' : ''}${result.command ? '\n' + t('Suggested command') + ':\n' + result.command + '\n' : ''}\n${guidance(result.guidance ?? '')}`;
   if (command === 'changelog')
     return (
       `JamRelay ${t('Release Information')}\n${t('Source')}: ${result.source}; ${result.fresh ? t('checked now') : t('offline/cached/bundled; not verified-current')}\n\n` +
@@ -45,7 +90,7 @@ export function format(result: any, command: string) {
     );
   if (command === 'notices' && Array.isArray(result.notices))
     return (
-      `JamRelay ${t('Project Notices')}\n${t('Source')}: ${result.source}; ${t('last successful refresh')}: ${result.checkedAt ?? t('never')}\n${prose(result.message)}\n\n` +
+      `JamRelay ${t('Project Notices')}\n${t('Source')}: ${result.source}; ${t('last successful refresh')}: ${when(result.checkedAt)}\n${prose(result.message)}\n\n` +
       (result.notices.length
         ? result.notices
             .map(

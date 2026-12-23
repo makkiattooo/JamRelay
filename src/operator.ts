@@ -3,9 +3,10 @@ import { runningServer } from './cli/network-context.js';
 import { historyCoverage } from './taste/history.js';
 import { listSyncedConnections, syncStatus } from './taste/sync.js';
 import { effectiveBaseUrl, localBaseUrl } from './config.js';
-import { installationPaths } from './runtime/installation.js';
+import { effectiveSettings, installationPaths } from './runtime/installation.js';
 import { knownMessage, translator, currentLanguage } from './cli/i18n/index.js';
 import { APP_VERSION } from './version.js';
+import { formatTime } from './cli/format.js';
 import { pathToFileURL } from 'node:url';
 import { resolve, join } from 'node:path';
 import { readFile } from 'node:fs/promises';
@@ -76,11 +77,8 @@ async function configuration(action: string, key: string | undefined, value: str
   const next = { ...saved, [key]: value };
   if (value === '') delete next[key];
   const { validateSettings } = await import('./runtime/setup.js');
-  const merged = { ...next } as Record<string, string>;
-  for (const [name, current] of Object.entries(process.env))
-    if (current !== undefined && merged[name] === undefined) merged[name] = current;
   try {
-    validateSettings(merged);
+    validateSettings(effectiveSettings(next));
   } catch (error) {
     const issues = (error as { issues?: Array<{ path: unknown[]; message: string }> }).issues;
     throw Object.assign(new Error('INVALID_SETTING'), {
@@ -207,7 +205,9 @@ export async function runOperator(
         return 0;
       } catch (error) {
         // Restore messages name the problem and contain no secrets.
-        output(JSON.stringify({ error: 'RESTORE_FAILED', message: (error as Error).message }));
+        const failed = { error: 'RESTORE_FAILED', message: (error as Error).message };
+        if (json) output(JSON.stringify(failed));
+        else console.error(`✗ ${knownMessage(failed.message)}`);
         return 1;
       } finally {
         unlock();
@@ -257,17 +257,21 @@ export async function runOperator(
         output(
           json
             ? JSON.stringify(invalid)
-            : `✗ The configuration is not valid:\n${invalid.problems.map((p) => `  ${p}`).join('\n')}`,
+            : knownMessage(
+                `✗ The configuration is not valid:\n${invalid.problems.map((p) => `  ${p}`).join('\n')}`,
+              ),
         );
         return 1;
       }
-      output(json ? JSON.stringify({ valid: true }) : '✓ The configuration is valid.');
+      output(
+        json ? JSON.stringify({ valid: true }) : knownMessage('✓ The configuration is valid.'),
+      );
       return 0;
     }
     if (group === 'tools' && action === 'list') {
       const { TOOLS, TOOLSETS } = await import('./mcp/tool-manifest.js');
-      const profile = (process.env.JAMRELAY_TOOLSET || 'essential') as keyof typeof TOOLSETS;
-      const tools = [...new Set(TOOLSETS[profile] ?? TOOLSETS.essential)].map((name) => ({
+      const profile = (process.env.JAMRELAY_TOOLSET || 'all') as keyof typeof TOOLSETS;
+      const tools = [...new Set(TOOLSETS[profile] ?? TOOLSETS.all)].map((name) => ({
         name,
         permission: TOOLS[name]!.permission,
         read_only: TOOLS[name]!.readOnly,
@@ -538,16 +542,18 @@ export async function runOperator(
       const { database } = status;
       const history = status.history.map((entry: any) => {
         const failed = entry.sources.filter((source: any) => source.error);
-        return `${entry.connection_id}: ${entry.plays}${entry.latest ? ` (${entry.latest})` : ''}${
-          failed.length ? ` — ${failed.map((x: any) => `${x.source}: ${x.error}`).join(', ')}` : ''
-        }`;
+        const latest = entry.latest ? ` (${formatTime(entry.latest)})` : '';
+        const problems = failed.map(
+          (x: any) => `\n    ! ${x.source}: ${knownMessage(x.error, currentLanguage())}`,
+        );
+        return `${entry.connection_id}: ${entry.plays}${latest}${problems.join('')}`;
       });
       output(
         [
           'JamRelay',
           `${t('Version')}: ${status.version}${status.commit ? ` (${status.commit.slice(0, 7)})` : ''}`,
           `${t('Configuration')}: ${status.configuration}`,
-          `${t('Runtime')}: ${status.runtime}`,
+          `${t('Runtime')}: ${knownMessage(status.runtime)}`,
           `${t('Database')}: ${database.currentVersion} (${database.schemaState})`,
           `${t('Providers')}: ${status.providers_configured.join(', ') || t('none')}`,
           `${t('Recorded plays')}: ${history.join('\n  ') || t('none')}`,
@@ -558,7 +564,7 @@ export async function runOperator(
         json
           ? JSON.stringify(result)
           : Array.isArray(result) && !result.length
-            ? 'Nothing to show.'
+            ? knownMessage('Nothing to show.')
             : describe(result),
       );
     return 0;

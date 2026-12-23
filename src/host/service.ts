@@ -1,5 +1,6 @@
 /** start, stop, restart, logs, status, health and doctor for a Docker deployment. */
 import { spawn } from 'node:child_process';
+import { formatDuration } from '../cli/format.js';
 import { emit, fail, info, ok, step, warn } from '../cli/output.js';
 import { outputOptions } from '../cli/ui/term.js';
 import { APP_VERSION } from '../version.js';
@@ -14,15 +15,6 @@ import {
   type DockerDeployment,
 } from './compose.js';
 import { printLines } from './logs.js';
-
-const uptime = (from?: string) => {
-  if (!from) return undefined;
-  const seconds = Math.max(0, Math.round((Date.now() - Date.parse(from)) / 1000));
-  const days = Math.floor(seconds / 86400);
-  const hours = Math.floor((seconds % 86400) / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return days ? `${days}d ${hours}h` : hours ? `${hours}h ${minutes}m` : `${minutes}m`;
-};
 
 async function ready(target: DockerDeployment, verb: string) {
   step('Waiting for the server to become healthy');
@@ -138,7 +130,12 @@ export async function status(target: DockerDeployment, args: string[]) {
   if (!outputOptions().json) {
     info('Service');
     info(`  Container:      ${state.running ? 'running' : 'stopped'} (${state.status})`);
-    if (state.running) info(`  Uptime:         ${uptime(state.startedAt) ?? '—'}`);
+    if (state.running)
+      info(
+        `  Uptime:         ${
+          state.startedAt ? formatDuration((Date.now() - Date.parse(state.startedAt)) / 1000) : '—'
+        }`,
+      );
     info(`  Deployment:     ${target.project}/${target.service} in ${target.projectDirectory}`);
     info(`  Host command:   ${APP_VERSION}`);
     info('');

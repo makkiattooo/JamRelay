@@ -1,5 +1,5 @@
 import { COMMANDS, GROUPS, type Command, type Group } from './commands.js';
-import type { Language } from './i18n/index.js';
+import { knownMessage, type Language } from './i18n/index.js';
 import { bold, columns, dim } from './ui/term.js';
 
 const words = {
@@ -43,7 +43,7 @@ export function help(language: Language, topic: string[] = []) {
     const lines: string[] = [];
     if (exact) {
       lines.push(
-        `${words.usage[language]}: jamrelay ${usageOf(exact)}${exact.flags?.length ? ' [options]' : ''}`,
+        `${words.usage[language]}: jamrelay ${usageOf(exact)}${exact.flags?.length ? ` ${knownMessage('[options]', language)}` : ''}`,
         '',
         exact.summary[language],
       );
@@ -51,7 +51,9 @@ export function help(language: Language, topic: string[] = []) {
       lines.push('', `${words.options[language]}:`);
       for (const flag of [...new Set(flags)]) {
         const label = flag.endsWith('=') ? `${flag.slice(0, -1)} VALUE` : flag;
-        lines.push(`  ${label.padEnd(22)}${describeFlags[flag] ?? ''}`.trimEnd());
+        lines.push(
+          `  ${label.padEnd(22)}${knownMessage(describeFlags[flag] ?? '', language)}`.trimEnd(),
+        );
       }
       if (exact.examples)
         lines.push('', `${words.examples[language]}:`, ...exact.examples.map((e) => `  ${e}`));

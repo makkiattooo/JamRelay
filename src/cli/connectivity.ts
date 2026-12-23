@@ -17,6 +17,7 @@ import {
   INSTALLATION_LOCKED_MESSAGE,
   queueSettingsRestart,
   readSettingsRestartResult,
+  effectiveSettings,
   readSettings,
   saveSettings,
 } from '../runtime/installation.js';
@@ -1472,7 +1473,7 @@ export async function verifyEndpoint(origin: string, local = false): Promise<Che
   }
   let oauthRedirects: boolean | null = null;
   try {
-    const configured = readSettings(installationPaths().config);
+    const configured = effectiveSettings(readSettings(installationPaths().config));
     const expected = providerRedirectUris(origin);
     const active = [
       ['SPOTIFY_CLIENT_ID', 'SPOTIFY_REDIRECT_URI', expected.spotify],
@@ -1503,7 +1504,7 @@ export function providerRedirectUris(origin: string) {
 
 async function confirmOriginChange(origin: string, local: boolean, language: Language) {
   if (local) return true;
-  const settings = readSettings(installationPaths().config);
+  const settings = effectiveSettings(readSettings(installationPaths().config));
   const previous = effectiveBaseUrl(settings);
   const configured = ['SPOTIFY_CLIENT_ID', 'SOUNDCLOUD_CLIENT_ID', 'YOUTUBE_CLIENT_ID'].some(
     (key) => Boolean(settings[key]),

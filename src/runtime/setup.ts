@@ -11,6 +11,7 @@ import {
   languages,
   rememberErrorLanguage,
   languageNames,
+  knownMessage,
   type Message,
   type Language,
 } from '../cli/i18n/index.js';
@@ -30,6 +31,7 @@ import {
   lockInstallation,
   INSTALLATION_LOCKED_MESSAGE,
   runtimePath,
+  effectiveSettings,
 } from './installation.js';
 import { applySettings, changedSettings } from './apply.js';
 import { say, type Phrase } from './setup-words.js';
@@ -108,25 +110,41 @@ export function assets() {
   if (!readdirSync(runtimePath('db', 'migrations')).includes('0012_durable_queue.sql'))
     throw new Error('Runtime migration 0012 is missing; reinstall the package.');
 }
-export type SetupState = 'fresh' | 'complete' | 'incomplete' | 'invalid';
+export type SetupState = 'fresh' | 'complete' | 'incomplete' | 'invalid' | 'environment';
 
 export function detectState(saved: Record<string, string>): {
   state: SetupState;
   problem?: string;
 } {
-  if (!Object.keys(saved).length) return { state: 'fresh' };
-  if (!saved.TOKEN_ENCRYPTION_KEY || !saved.MCP_OAUTH_OWNER_SECRET || !saved.PUBLIC_BASE_URL)
-    return { state: 'incomplete' };
+  // A deployment configured through environment variables is installed, not new: the
+  // saved file may be absent or hold only a part, for example the chosen language.
+  const settings = effectiveSettings(saved);
+  const required = ['TOKEN_ENCRYPTION_KEY', 'MCP_OAUTH_OWNER_SECRET', 'PUBLIC_BASE_URL'];
+  if (
+    !Object.keys(saved).length &&
+    !settings.TOKEN_ENCRYPTION_KEY &&
+    !settings.MCP_OAUTH_OWNER_SECRET
+  )
+    return { state: 'fresh' };
+  if (required.some((key) => !settings[key])) return { state: 'incomplete' };
+  const data = installationPaths().data;
   try {
-    validateSettings({ ...saved, ...(process.env as Record<string, string>) });
-    return { state: 'complete' };
+    validateSettings({
+      JAMRELAY_DATA_DIR: data,
+      JAMRELAY_DB_PATH: join(data, 'jamrelay.db'),
+      PROVIDER_CREDENTIAL_STORE_PATH: join(data, 'provider-credentials.json'),
+      MCP_OAUTH_STORE_PATH: join(data, 'mcp-oauth.json'),
+      MCP_OAUTH_CLIENTS_PATH: join(data, 'mcp-oauth-clients.json'),
+      ...settings,
+    });
+    return { state: required.every((key) => saved[key]) ? 'complete' : 'environment' };
   } catch (error) {
     const issues = (error as { issues?: Array<{ path: unknown[]; message: string }> }).issues;
     return {
       state: 'invalid',
       problem: issues
         ? issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')
-        : (error as Error).message,
+        : knownMessage((error as Error).message),
     };
   }
 }
@@ -264,7 +282,7 @@ async function preferencesStep(w: Wizard): Promise<Outcome> {
   for (;;) {
     showPanel(
       word('preferences'),
-      `${word('channel')}: ${w.channel}\n${word('hints')}: ${w.hints ? t('yes') : t('no')}\n${word('sync')}: ${w.settings.JAMRELAY_SYNC_MINUTES ?? '30'}`,
+      `${word('channel')}: ${w.channel}\n${word('hints')}: ${w.hints ? t('yes') : t('no')}\n${word('sync')}: ${w.settings.JAMRELAY_SYNC_MINUTES ?? '20'}`,
     );
     const action = await choose(word('preferences'), [
       { value: 'continue', label: word('continue') },
@@ -279,9 +297,9 @@ async function preferencesStep(w: Wizard): Promise<Outcome> {
     );
     if (channel) w.channel = channel;
     w.hints = await promptConfirm(word('hints'), t('yes'), t('no'), w.hints);
-    const minutes = await promptText(word('sync'), w.settings.JAMRELAY_SYNC_MINUTES ?? '30');
+    const minutes = await promptText(word('sync'), w.settings.JAMRELAY_SYNC_MINUTES ?? '20');
     if (/^\d+$/.test(minutes) && Number(minutes) <= 1440) {
-      if (minutes !== (w.settings.JAMRELAY_SYNC_MINUTES ?? '30'))
+      if (minutes !== (w.settings.JAMRELAY_SYNC_MINUTES ?? '20'))
         w.settings.JAMRELAY_SYNC_MINUTES = minutes;
     }
   }
@@ -296,13 +314,50 @@ function summary(w: Wizard) {
     `${word('password')}: ${s.MCP_OWNER_PASSWORD_HASH ? word('set') : word('notSet')}`,
     `${word('spotify')}: ${s.SPOTIFY_CLIENT_ID ? word('set') : word('notSet')}`,
     `${word('channel')}: ${w.channel}`,
-    `${word('sync')}: ${s.JAMRELAY_SYNC_MINUTES ?? '30'}`,
+    `${word('sync')}: ${s.JAMRELAY_SYNC_MINUTES ?? '20'}`,
   ].join('\n');
 }
 
 /**
+ * Management choices for an installation whose settings live in the environment. Nothing
+ * here asks for credentials or replaces an existing value.
+ */
+async function environmentMenu(path: string, saved: Record<string, string>, language: Language) {
+  const word = (phrase: Phrase) => say(phrase, language);
+  const t = translator(language);
+  showPanel(word('title'), word('environment'));
+  const action = await choose(word('title'), [
+    { value: 'doctor', label: t('Run diagnostics') },
+    { value: 'show', label: t('Show the current settings') },
+    { value: 'manage', label: t('Open the management menu (providers, clients, backups)') },
+    { value: 'password', label: t('Set or change the owner password') },
+    ...(language !== currentLanguage()
+      ? [{ value: 'language', label: t('Save this language for JamRelay') }]
+      : []),
+    { value: 'exit', label: t('Exit without changes') },
+  ]);
+  if (action === 'doctor' || action === 'show') {
+    const { loadInstallation } = await import('./installation.js');
+    loadInstallation();
+    process.env.JAMRELAY_LANGUAGE = language;
+    if (action === 'doctor') await (await import('./doctor.js')).doctor();
+    else await (await import('../operator.js')).runOperator(['config', 'show']);
+  } else if (action === 'manage') await (await import('../cli/guided.js')).onboard();
+  else if (action === 'password') await setOwnerPassword();
+  else if (action === 'language') {
+    await applySettings(
+      path,
+      { ...saved, JAMRELAY_LANGUAGE: language },
+      { JAMRELAY_LANGUAGE: language },
+    );
+    ok(t('Settings were saved.'));
+  }
+}
+
+/**
  * Installs or reviews the installation. Returns `false` when the wizard has to run inside
- * Docker Compose instead, and `undefined` when it finished.
+ * Docker Compose instead, `null` when an existing installation was only managed, and
+ * `undefined` when it finished.
  */
 export async function setup(nonInteractive = false, reconfigure = false) {
   let language = currentLanguage();
@@ -360,6 +415,11 @@ export async function setup(nonInteractive = false, reconfigure = false) {
       )
         settings[key] = value;
 
+    if (!nonInteractive && found.state === 'environment') {
+      await environmentMenu(paths.config, saved, language);
+      return null;
+    }
+
     let advanced = false;
     let editing = reconfigure || found.state !== 'complete';
     const running = await lockInstallation(paths.config).then(
@@ -372,7 +432,7 @@ export async function setup(nonInteractive = false, reconfigure = false) {
     if (!nonInteractive) {
       showPanel(
         word('title'),
-        `${word(found.state === 'fresh' ? 'fresh' : found.state)}${found.problem ? ` ${found.problem}` : ''}\n${t('Configuration')}: ${paths.config}${running ? `\n${word('running')}` : ''}`,
+        `${word(found.state)}${found.problem ? ` ${found.problem}` : ''}\n${t('Configuration')}: ${paths.config}${running ? `\n${word('running')}` : ''}`,
       );
       if (!reconfigure && found.state === 'complete') {
         const action = await choose(word('title'), [
@@ -556,9 +616,10 @@ export async function promptOwnerPassword(language = currentLanguage()) {
 
 /** Explicit offline migration/reset; keeps recovery secret, encryption key and OAuth data. */
 export async function setOwnerPassword() {
-  const { loadInstallation } = await import('./installation.js');
+  const { loadInstallation, isInstallationConfigured } = await import('./installation.js');
   const paths = loadInstallation();
-  if (!existsSync(paths.config)) throw new Error('Run jamrelay setup first.');
+  if (!existsSync(paths.config) && !isInstallationConfigured(paths.config))
+    throw new Error('Run jamrelay setup first.');
   const settings = readSettings(paths.config);
   const hash = await promptOwnerPassword();
   const applied = await applySettings(
@@ -566,8 +627,9 @@ export async function setOwnerPassword() {
     { ...settings, MCP_OWNER_PASSWORD_HASH: hash },
     { MCP_OWNER_PASSWORD_HASH: hash },
   );
+  const t = translator(currentLanguage());
   showPanel(
-    'Owner password saved',
-    `${applied === 'saved' ? 'Start JamRelay and sign in with your password.' : 'The server is restarting; sign in with your new password.'} Recovery secret and all existing credentials are preserved.`,
+    t('Owner password saved'),
+    `${applied === 'saved' ? t('Start JamRelay and sign in with your password.') : t('The server is restarting; sign in with your new password.')} ${t('Recovery secret and all existing credentials are preserved.')}`,
   );
 }

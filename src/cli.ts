@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { APP_VERSION } from './version.js';
 import { translator, currentLanguage, knownMessage, errorLanguage } from './cli/i18n/index.js';
 import {
+  effectiveSettings,
   isInstallationConfigured,
   loadInstallation,
   lockInstallation,
@@ -47,7 +48,8 @@ function watchConfigurationRequests(configPath: string) {
       const settings = { ...readSettings(configPath), ...parsed.settings };
       // Validate with the same schema used by setup before replacing the live file.
       const { validateSettings } = await import('./runtime/setup.js');
-      validateSettings(settings);
+      // Values the environment provides are part of the configuration, not of the file.
+      validateSettings(effectiveSettings(settings));
       saveSettings(configPath, settings);
       unlinkSync(requestPath);
       writeFileSync(
@@ -127,13 +129,17 @@ function report(error: unknown, args: string[]) {
   const json = args.includes('--json');
   const say = (message: string, code: number, id: string) => {
     if (json) console.log(JSON.stringify({ error: id, message }));
-    else if (code === 130) console.error(message);
+    else if (code === 130) console.error(knownMessage(message));
     else fail(message);
     if (args.includes('--debug') && error instanceof Error) console.error(error.stack);
     return code;
   };
   if (error instanceof CancelledError || (error as Error)?.message === 'Setup cancelled.')
-    return say('Cancelled. Nothing else was changed.', 130, 'CANCELLED');
+    return say(
+      json ? 'Cancelled. Nothing else was changed.' : 'Cancelled. Nothing else was changed.',
+      130,
+      'CANCELLED',
+    );
   const language = json ? 'en' : errorLanguage(error);
   const t = translator(language);
   if (error && typeof error === 'object' && 'issues' in error && Array.isArray(error.issues))
@@ -146,7 +152,11 @@ function report(error: unknown, args: string[]) {
       'INVALID_CONFIGURATION',
     );
   if ((error as Error)?.name === 'UpdateError')
-    return say((error as Error).message, 1, (error as { code?: string }).code ?? 'FAILED');
+    return say(
+      json ? (error as Error).message : knownMessage((error as Error).message),
+      1,
+      (error as { code?: string }).code ?? 'FAILED',
+    );
   // Never print validator input, env values, provider responses or stacks.
   const safe =
     error instanceof Error &&
@@ -298,6 +308,7 @@ export async function runLocal(command: Command, args: string[], operands: strin
 async function runSetup(reconfigure: boolean, yes: boolean) {
   const t = translator(currentLanguage());
   const configured = await (await import('./runtime/setup.js')).setup(yes, reconfigure);
+  if (configured === null) return 0;
   if (configured === false) {
     info(
       t(
@@ -325,7 +336,7 @@ async function runSetup(reconfigure: boolean, yes: boolean) {
         return 1;
       }
       ok(t('JamRelay is running in the background.'));
-      info(`${details}\n\nStop it with: jamrelay stop`);
+      info(`${details}\n\n${t('Stop it with: jamrelay stop')}`);
       return 0;
     }
   }
@@ -360,7 +371,7 @@ async function startForeground(config: string, args: string[]) {
   process.once('exit', unlock);
   try {
     if (isInteractive() && !args.includes('--yes'))
-      console.error('Starting JamRelay. Logs follow; press Ctrl+C to stop.');
+      console.error(knownMessage('Starting JamRelay. Logs follow; press Ctrl+C to stop.'));
     await (await import('./index.js')).startServer();
     const watcher = watchConfigurationRequests(paths.config);
     // In Docker the restart policy starts the server again; elsewhere nothing would.
