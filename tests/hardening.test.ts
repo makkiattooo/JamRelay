@@ -230,3 +230,16 @@ describe('output schemas', () => {
     }
   });
 });
+
+describe('migration checksums', () => {
+  it('accepts what older releases recorded, for doctor and the migrator alike', async () => {
+    const { acceptedChecksums } = await import('../src/db/database.js');
+    const { createHash } = await import('node:crypto');
+    const crlf = createHash('sha256').update('a;\r\nb;\r\n').digest('hex');
+    expect(acceptedChecksums('0002_x.sql', 'a;\nb;\n')).toContain(crlf);
+    expect(acceptedChecksums('0002_x.sql', 'a;\nc;\n')).not.toContain(crlf);
+    expect(acceptedChecksums('0001_state_db.sql', '')).toContain(
+      '2348b200e81c0014431a31e0ca4dd9d38de30ec120dc4336da353ef564182771',
+    );
+  });
+});

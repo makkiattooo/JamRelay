@@ -61,7 +61,7 @@ export function checksumMigration(content: string): string {
 const HISTORICAL_CHECKSUMS: Record<string, string[]> = {
   '0001_state_db.sql': ['2348b200e81c0014431a31e0ca4dd9d38de30ec120dc4336da353ef564182771'],
 };
-const acceptedChecksums = (version: string, content: string) => {
+export const acceptedChecksums = (version: string, content: string) => {
   const unix = content.replace(/\r\n/g, '\n');
   return [
     sha256(unix),

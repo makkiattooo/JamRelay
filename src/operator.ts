@@ -1,6 +1,6 @@
 import { selectPermissions, parsePolicy, parseTools } from './cli/permissions.js';
 import { probeHealth } from './cli/network-context.js';
-import { effectiveBaseUrl } from './config.js';
+import { effectiveBaseUrl, localBaseUrl } from './config.js';
 import { installationPaths } from './runtime/installation.js';
 import { knownMessage, translator, currentLanguage } from './cli/i18n/index.js';
 import { APP_VERSION } from './version.js';
@@ -166,7 +166,9 @@ export async function runOperator(
       result = {
         version: APP_VERSION,
         configuration: installationPaths().config,
-        runtime: await probeHealth(effectiveBaseUrl(process.env))
+        runtime: await probeHealth(localBaseUrl())
+          // The public address may be unreachable from here while the server itself is fine.
+          .then((ok) => ok || probeHealth(effectiveBaseUrl(process.env)))
           .then((ok) => (ok ? 'reachable' : 'unhealthy'))
           .catch(() => 'not reachable in this network context'),
         database: getDatabaseStatus(),

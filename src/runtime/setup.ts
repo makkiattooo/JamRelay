@@ -514,7 +514,9 @@ export async function doctor(json = false) {
           const path = runtimePath('db', 'migrations', String(row.version));
           if (
             !existsSync(path) ||
-            database.checksumMigration(readFileSync(path, 'utf8')) !== row.checksum
+            !database
+              .acceptedChecksums(String(row.version), readFileSync(path, 'utf8'))
+              .includes(String(row.checksum))
           )
             errors.push(`Applied migration mismatch: ${row.version}`);
         }

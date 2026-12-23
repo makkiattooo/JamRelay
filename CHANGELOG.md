@@ -14,6 +14,8 @@
 - A request body that is not JSON now gets a JSON-RPC parse error.
 - Refused tool calls return the same error shape as failed ones.
 - An image built from a checkout with a strict umask starts again.
+- `doctor` no longer reports a migration mismatch on databases created by older releases.
+- `status` checks the local server first, not only the public address.
 - The command line tests no longer depend on a fixed local port.
 
 ### Added
