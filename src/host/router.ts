@@ -1,6 +1,7 @@
 /** `jamrelay` on a Docker host: handle service and release commands here, forward the rest. */
 import { cliHelp, runLocal } from '../cli.js';
 import type { Command } from '../cli/commands.js';
+import { setDeploymentLanguage } from '../cli/i18n/index.js';
 import { info } from '../cli/output.js';
 import { CancelledError, isInteractive } from '../cli/ui/term.js';
 import {
@@ -8,6 +9,7 @@ import {
   deployment,
   inContainer,
   refreshHostCli,
+  containerLanguage,
   type DockerDeployment,
 } from './compose.js';
 import * as service from './service.js';
@@ -48,6 +50,8 @@ export async function runOnHost(command: Command, args: string[], operands: stri
     info('Install one with: jamrelay setup');
     return 1;
   }
+  // Messages of the host command follow the language chosen for the deployment.
+  if (!process.env.JAMRELAY_LANGUAGE) setDeploymentLanguage(await containerLanguage(target));
   if (name === 'start') return service.start(target);
   if (name === 'stop') return service.stop(target);
   if (name === 'restart') return service.restart(target);

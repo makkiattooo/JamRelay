@@ -61,8 +61,18 @@ export async function diagnose(fix = false): Promise<Check[]> {
 
   try {
     const settings = settingsFromEnvironment();
-    const config = validateSettings(settings);
+    // An older, shorter owner secret keeps the server running, so it is not a failure.
+    const secret = settings.MCP_OAUTH_OWNER_SECRET ?? '';
+    const legacy =
+      secret.length >= 16 &&
+      secret.length < 32 &&
+      existsSync(settings.MCP_OAUTH_STORE_PATH ?? join(paths.data, 'mcp-oauth.json'));
+    const config = validateSettings(
+      legacy ? { ...settings, MCP_OAUTH_OWNER_SECRET: secret.padEnd(32, '0') } : settings,
+    );
     add('ok', 'Configuration is valid.');
+    if (legacy)
+      add('warning', 'The owner secret is shorter than 32 characters; replace it when convenient.');
     for (const directory of [settings.JAMRELAY_DATA_DIR!, dirname(settings.JAMRELAY_DB_PATH!)])
       if (!existsSync(directory) && fix) {
         mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -214,7 +224,7 @@ async function databaseChecks(path: string, add: Add) {
 async function providerChecks(settings: Record<string, string>, add: Add) {
   if (!settings.SPOTIFY_CLIENT_ID)
     return add(
-      'warning',
+      'info',
       'SPOTIFY optional provider is not configured.',
       'jamrelay connect provider spotify',
     );
@@ -238,14 +248,36 @@ async function providerChecks(settings: Record<string, string>, add: Add) {
   const records = await new EncryptedCredentialStore(
     settings.PROVIDER_CREDENTIAL_STORE_PATH!,
   ).list();
-  if (records.some((record) => record.connectionId.startsWith('spotify')))
+  const accounts = records.filter((record) => record.connectionId.startsWith('spotify'));
+  if (accounts.length) {
     add('ok', 'A Spotify account is connected.');
-  else
+    await scopeChecks(settings.PROVIDER_CREDENTIAL_STORE_PATH!, accounts, add);
+  } else
     add(
       'warning',
       'Spotify is configured but not authorized yet.',
       'jamrelay connect provider spotify',
     );
+}
+
+/** Permissions Spotify did not grant only limit single features, so this is information. */
+async function scopeChecks(path: string, accounts: { connectionId: string }[], add: Add) {
+  const [{ EncryptedCredentialStore }, { SPOTIFY_SCOPES }] = await Promise.all([
+    import('../providers/credential-store.js'),
+    import('../spotify/scopes.js'),
+  ]);
+  const store = new EncryptedCredentialStore(path);
+  for (const { connectionId } of accounts) {
+    const granted = ((await store.load(connectionId)) as { scope?: string } | null)?.scope;
+    if (!granted) continue;
+    const missing = SPOTIFY_SCOPES.filter((scope) => !granted.split(' ').includes(scope));
+    if (missing.length)
+      add(
+        'info',
+        `Optional Spotify permissions are not granted: ${missing.join(', ')}.`,
+        'jamrelay connect provider spotify',
+      );
+  }
 }
 
 function backupChecks(data: string, add: Add) {
@@ -279,10 +311,10 @@ export async function doctor(fix = false, json = false) {
     const mark = { ok: green('✓'), info: dim('·'), warning: yellow('!'), error: red('✗') };
     const lines = checks.map(
       (c) =>
-        `${mark[c.level]} ${knownMessage(c.message)}${c.fix && c.level !== 'ok' ? `\n    ${dim(`→ ${c.fix}`)}` : ''}`,
+        `${mark[c.level]} ${knownMessage(c.message)}${c.fix && c.level !== 'ok' ? `\n    ${dim(`→ ${knownMessage(c.fix)}`)}` : ''}`,
     );
     console.log(
-      `${t('Configuration')}: ${configuration}\n\n${lines.join('\n')}\n\n${t('Errors')}: ${errors.length}  ${t('Warnings')}: ${warnings.length}\n${t('State')}: ${errors.length ? t('Errors') : t('OK')}`,
+      `${t('Configuration')}: ${configuration}\n\n${lines.join('\n')}\n\n${t('Errors')}: ${errors.length}  ${t('Warnings')}: ${warnings.length}\n${t('State')}: ${t(errors.length ? 'Needs attention: critical problems' : warnings.length ? 'Working, with warnings' : 'Healthy')}`,
     );
   }
   return errors.length ? 1 : 0;

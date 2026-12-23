@@ -787,6 +787,9 @@ export async function connectProvider(provider: Provider) {
   let callback = `${callbackOrigin}/auth/providers/${provider}/callback`;
   const wasConfigured = providerConfigured(provider, saved);
   let replace = !wasConfigured;
+  const before = { ...saved };
+  const providerFields = (next: Record<string, string>) =>
+    Object.fromEntries(Object.entries(next).filter(([key, value]) => before[key] !== value));
   if (wasConfigured) {
     const keep = await choose(tr('existingProvider'), [
       tr('useSaved'),
@@ -889,7 +892,8 @@ export async function connectProvider(provider: Provider) {
     try {
       release = await lockInstallation(paths.config);
       const config = validateSettings(saved);
-      saveSettings(paths.config, saved);
+      // Only the provider fields are added: values from the environment stay there.
+      saveSettings(paths.config, { ...readSettings(paths.config), ...providerFields(saved) });
       for (const [key, value] of Object.entries(saved)) process.env[key] = value;
       process.env.JAMRELAY_CONFIG_PATH = paths.config;
       process.env.PUBLIC_BASE_URL = config.PUBLIC_BASE_URL;
@@ -900,7 +904,7 @@ export async function connectProvider(provider: Provider) {
         error.message !== INSTALLATION_LOCKED_MESSAGE
       )
         throw error;
-      const pending = queueSettingsRestart(paths.config, saved);
+      const pending = queueSettingsRestart(paths.config, providerFields(saved));
       let loadingMessage = tr('restartSending');
       let stopLoading = showLoadingPanel(tr('restarting'), loadingMessage);
       try {
@@ -942,7 +946,8 @@ export async function connectProvider(provider: Provider) {
       release?.();
     }
   }
-  const online = !replace && (await reachable(origin));
+  // Re-authorizing with saved credentials needs no restart; the link is always shown.
+  const online = !replace;
   const authorizationUrl = `${new URL(callback).origin}/auth/providers/${provider}/start`;
   showPanel(
     tr('status'),

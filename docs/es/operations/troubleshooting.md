@@ -21,4 +21,14 @@ Empieza con `jamrelay doctor` y `jamrelay status`; en Docker, también `docker c
 | El asistente ve pocas herramientas        | define `JAMRELAY_TOOLSET=all` y vuelve a conectar                                                                                |
 | "A previous update did not finish"        | `jamrelay rollback`                                                                                                              |
 
+## Ajustes e idioma
+
+Las variables de entorno (por ejemplo, el archivo `.env` de Docker Compose) tienen prioridad sobre el archivo guardado `jamrelay.env`. Una instalación configurada solo con ellas está completa: `jamrelay setup` y `jamrelay config` ofrecen diagnóstico, ajustes actuales, menú de gestión y contraseña de propietario, sin pedir credenciales.
+
+La línea de comandos habla inglés, polaco, alemán, francés y español. Usa `JAMRELAY_LANGUAGE` del entorno, después el valor guardado y después el idioma de la terminal. Para cambiarlo: `jamrelay config set JAMRELAY_LANGUAGE es`. La salida `--json` siempre está en inglés.
+
+## Cómo leer jamrelay doctor
+
+Los errores impiden el funcionamiento. Los avisos lo permiten, pero requieren atención. Las líneas con `·` son información, como un proveedor opcional o un permiso de Spotify no concedido. Para concederlo: `jamrelay connect provider spotify`, elige las credenciales guardadas y abre el enlace; la conexión actual sigue funcionando hasta que apruebes.
+
 Informa de los problemas en [GitHub](https://github.com/makkiattooo/JamRelay/issues). No pegues nunca secretos ni tokens.

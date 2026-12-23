@@ -109,6 +109,18 @@ export async function health(target: DockerDeployment) {
   }
 }
 
+const LANGUAGE = `let v=process.env.JAMRELAY_LANGUAGE;if(!v)try{v=require('util').parseEnv(require('fs').readFileSync(process.env.JAMRELAY_CONFIG_PATH||'/data/jamrelay.env','utf8')).JAMRELAY_LANGUAGE}catch{}process.stdout.write(v||'')`;
+
+/** Only the language is read; nothing else of the settings leaves the container. */
+export async function containerLanguage(target: DockerDeployment) {
+  try {
+    const found = await compose(target, 'exec', '-T', target.service, 'node', '-e', LANGUAGE);
+    return found.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Container running is not the same as application ready; only /health says the latter. */
 export async function waitForHealth(target: DockerDeployment, timeoutMs = 90_000) {
   const deadline = Date.now() + timeoutMs;

@@ -1,3 +1,4 @@
+import { operatorRows } from './operator-messages.js';
 // English is the canonical key. Columns: English, Polish, German, French, Spanish.
 // Placeholders are positional and never contain translated technical identifiers.
 const rows = [
@@ -1464,7 +1465,8 @@ const rows = [
     'No se puede actualizar el historial de escucha; consulta jamrelay status.',
   ],
 ] as const satisfies readonly (readonly [string, string, string, string, string])[];
-type Key = (typeof rows)[number][0];
+const all = [...rows, ...operatorRows] as const;
+type Key = (typeof all)[number][0];
 export const messages = Object.fromEntries(
-  rows.map(([en, pl, de, fr, es]) => [en, { pl, de, fr, es }]),
+  all.map(([en, pl, de, fr, es]) => [en, { pl, de, fr, es }]),
 ) as Record<Key, Record<'pl' | 'de' | 'fr' | 'es', string>>;

@@ -163,16 +163,59 @@ def _(home, env):
     assert open(env['JAMRELAY_CONFIG_PATH']).read() == before
 
 
-@case('an installation configured by the environment is left alone')
-def _(home, env):
+def compose_environment(env):
+    """The settings layout of a Docker Compose deployment: environment only, no file."""
     env.update(TOKEN_ENCRYPTION_KEY='A' * 43 + '=', MCP_OAUTH_OWNER_SECRET='s' * 40,
-               PUBLIC_BASE_URL='https://music.example')
-    t = Terminal(['setup'], env)
-    t.expect('Language').send(ENTER)
-    t.expect('environment variables')
-    t.expect('Start JamRelay now').send(DOWN).send(ENTER)
-    assert t.wait() == 0
+               PUBLIC_BASE_URL='https://music.example', HOST='127.0.0.1', TRUST_PROXY='1',
+               SPOTIFY_CLIENT_ID='test-client', SPOTIFY_CLIENT_SECRET='test-secret',
+               SPOTIFY_REDIRECT_URI='https://music.example/auth/providers/spotify/callback')
+
+
+@case('an installation configured by the environment is recognized and left alone')
+def _(home, env):
+    compose_environment(env)
+    for command in (['setup'], ['config']):
+        t = Terminal(command, env)
+        t.expect('Language').send(ENTER)
+        t.expect('environment variables').expect('Run diagnostics').send(ESC, 0.5)
+        assert t.wait() == 0, clean(t.output)
+        assert 'Client secret' not in clean(t.output) and 'Start JamRelay now' not in clean(t.output)
     assert not os.path.exists(env['JAMRELAY_CONFIG_PATH'])
+    doctor = run(['doctor', '--json'], env)
+    report = __import__('json').loads(doctor.stdout)
+    assert not report['errors'], report
+
+
+@case('environment-only: settings can be changed while the server runs')
+def _(home, env):
+    compose_environment(env)
+    started = run(['restart'], env)
+    try:
+        assert started.returncode == 0, started.stdout + started.stderr
+        changed = run(['config', 'set', 'JAMRELAY_LANGUAGE', 'pl'], env)
+        assert changed.returncode == 0, changed.stdout + changed.stderr
+        deadline = time.time() + 30
+        time.sleep(3)
+        while run(['health'], env).returncode and time.time() < deadline:
+            time.sleep(1)
+        saved = open(env['JAMRELAY_CONFIG_PATH']).read()
+        assert saved.strip() == 'JAMRELAY_LANGUAGE="pl"', saved
+        assert 'Sprawn' in run(['doctor'], env).stdout or 'ostrze' in run(['doctor'], env).stdout
+    finally:
+        run(['stop'], env)
+
+
+@case('results are translated and readable')
+def _(home, env):
+    install(env)
+    run(['backup', 'create'], env)
+    for language, word in [('pl', 'Rozmiar'), ('de', 'Größe'), ('fr', 'Taille'), ('es', 'Tamaño')]:
+        env['JAMRELAY_LANGUAGE'] = language
+        listing = run(['backup', 'list'], env).stdout
+        assert not re.search(r'\b1[78]\d{11}\b', listing), listing
+        assert run(['doctor'], env).stdout.strip()
+        assert run(['help', 'status'], env).returncode == 0
+        print('     ', language, listing.splitlines()[0][:100])
 
 
 @case('setup can go back a step')

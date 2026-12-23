@@ -71,11 +71,27 @@ export function isInstallationConfigured(path = installationPaths().config) {
     return false;
   }
 }
+/** Values that loading a saved file added to the environment, which the user did not set there. */
+const fromFile = new Map<string, string>();
+/**
+ * What the next start of JamRelay will see: the saved file, overridden by whatever the
+ * environment itself provides (Docker Compose, a service manager or the shell).
+ */
+export function effectiveSettings(saved: Record<string, string>): Record<string, string> {
+  const external = Object.entries(process.env).filter(
+    (entry): entry is [string, string] =>
+      entry[1] !== undefined && fromFile.get(entry[0]) !== entry[1],
+  );
+  return { ...(process.env as Record<string, string>), ...saved, ...Object.fromEntries(external) };
+}
 export function loadInstallation() {
   const paths = installationPaths();
   const saved = readSettings(paths.config);
   for (const [key, value] of Object.entries(saved))
-    if (process.env[key] === undefined) process.env[key] = value;
+    if (process.env[key] === undefined) {
+      process.env[key] = value;
+      fromFile.set(key, value);
+    }
   if (process.env.PUBLIC_BASE_URL)
     process.env.PUBLIC_BASE_URL = effectiveBaseUrl(saved, process.env);
   process.env.JAMRELAY_DATA_DIR ||= paths.data;

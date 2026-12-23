@@ -1,5 +1,7 @@
 import { resolve } from 'node:path';
 import semver from 'semver';
+import { formatTime } from '../cli/format.js';
+import { currentLanguage, knownMessage, yesNo } from '../cli/i18n/index.js';
 import { changeState, readState } from '../cli/state.js';
 import { installation } from '../cli/releases.js';
 import { installationPaths, packageRoot } from '../runtime/installation.js';
@@ -116,7 +118,8 @@ async function confirmOnTerminal(question: string, yes: boolean) {
   const { createInterface } = await import('node:readline/promises');
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    return /^y(es)?$/i.test((await terminal.question(`${question} [y/N] `)).trim());
+    const answer = await terminal.question(`${knownMessage(question)} [y/N] `);
+    return yesNo(answer, currentLanguage()) === true;
   } finally {
     terminal.close();
   }
@@ -142,9 +145,10 @@ const describe = (plan: Plan) =>
 
 export async function runUpdateCommand(command: string, args: string[]): Promise<number> {
   const json = args.includes('--json');
-  const print = (human: string, data: unknown) => console.log(json ? JSON.stringify(data) : human);
+  const print = (human: string, data: unknown) =>
+    console.log(json ? JSON.stringify(data) : knownMessage(human));
   const log = (message: string) => {
-    if (!args.includes('--quiet')) console.error(`› ${message}`);
+    if (!args.includes('--quiet')) console.error(`› ${knownMessage(message)}`);
   };
   try {
     // Checked before anything touches the file system: the container is read-only.
@@ -162,7 +166,7 @@ export async function runUpdateCommand(command: string, args: string[]): Promise
           ? history
               .map(
                 (e) =>
-                  `${e.at}  ${e.action.padEnd(8)} ${e.from} -> ${e.to}  ${e.outcome}${e.detail ? `  (${e.detail})` : ''}`,
+                  `${formatTime(e.at)}  ${e.action.padEnd(8)} ${e.from} -> ${e.to}  ${e.outcome}${e.detail ? `  (${e.detail})` : ''}`,
               )
               .join('\n')
           : 'No updates recorded on this host.',
@@ -224,7 +228,7 @@ export async function runUpdateCommand(command: string, args: string[]): Promise
       {
         ...dependencies,
         confirm: async (plan) => {
-          console.error(describe(plan));
+          console.error(knownMessage(describe(plan)));
           return confirmOnTerminal('Install this update?', options.yes);
         },
       },
@@ -245,9 +249,9 @@ export async function runUpdateCommand(command: string, args: string[]): Promise
       : 'The update command failed. Check permissions and disk space.';
     if (json) console.log(JSON.stringify({ error: known ? error.code : 'FAILED', message }));
     else {
-      console.error(`✗ ${message}`);
+      console.error(`✗ ${knownMessage(message)}`);
       if (!known || !['USAGE', 'CONFIRMATION_REQUIRED', 'RUN_ON_HOST'].includes(error.code))
-        console.error('  For more detail run: jamrelay doctor');
+        console.error(knownMessage('  For more detail run: jamrelay doctor'));
     }
     return known && error.code === 'USAGE' ? 2 : 1;
   }

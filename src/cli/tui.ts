@@ -3,6 +3,7 @@
  * cleared and no alternate screen is used, so what a command printed stays readable after it
  * ends. Menus and input lines redraw only themselves and leave one line with the answer.
  */
+import { knownMessage } from './i18n/index.js';
 import { emitKeypressEvents } from 'node:readline';
 import {
   CancelledError,
@@ -98,6 +99,7 @@ const stepMarker = () =>
 
 /** A titled block of text. */
 export function showPanel(title: string, body: string, subtitle?: string) {
+  [title, body] = [knownMessage(title), knownMessage(body)];
   const key = `${title}\n${body}`;
   if (key === lastPanel) return;
   lastPanel = key;
@@ -171,7 +173,7 @@ export function menuPanel(
   _selected?: number,
   details?: string,
 ) {
-  menu = { title, labels, details };
+  menu = { title: knownMessage(title), labels: labels.map((l) => knownMessage(l)), details };
   return title;
 }
 
@@ -187,6 +189,7 @@ export async function selectOption<T>(
   details?: string,
 ): Promise<T | undefined> {
   if (!isInteractive() || !options.length) return undefined;
+  options = options.map((option) => ({ ...option, label: knownMessage(option.label) }));
   menu = undefined;
   const titled = typeof screen === 'function' ? screen(initial) : screen;
   const shown = menu as Menu | undefined;
@@ -312,6 +315,7 @@ export async function selectOption<T>(
 
 export async function promptText(label: string, fallback = '', options: PromptOptions = {}) {
   if (!isInteractive()) throw new Error('Interactive setup requires a terminal.');
+  label = knownMessage(label);
   const about = typeof options.context === 'function' ? options.context(fallback) : options.context;
   if (about) out(`\n${wrap(about).join('\n')}\n`);
   if (options.error) out(`${yellow('!')} ${options.error}\n`);

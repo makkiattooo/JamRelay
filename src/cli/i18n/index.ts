@@ -17,6 +17,11 @@ export function localeLanguage(locale: string | undefined): Language {
     .split(/[-_.@]/)[0];
   return languages.includes(code as Language) ? (code as Language) : 'en';
 }
+/** The host command has no settings file of its own; it follows the deployment's language. */
+let deploymentLanguage: string | undefined;
+export function setDeploymentLanguage(language: string | undefined) {
+  deploymentLanguage = language;
+}
 export function currentLanguage(): Language {
   let saved: string | undefined;
   try {
@@ -26,6 +31,7 @@ export function currentLanguage(): Language {
   }
   return localeLanguage(
     process.env.JAMRELAY_LANGUAGE ||
+      deploymentLanguage ||
       saved ||
       process.env.LC_ALL ||
       process.env.LC_MESSAGES ||
@@ -46,25 +52,56 @@ export function translate(
 export function translator(language: Language) {
   return (message: Message, ...values: unknown[]) => translate(message, language, ...values);
 }
-// Only known application prose is translated; dynamic/provider data is untouched.
+/** Messages with placeholders, most specific first, as patterns over finished English text. */
+let patterns: Array<{ key: Message; match: RegExp; order: number[] }> | undefined;
+function templates() {
+  return (patterns ??= (Object.keys(messages) as Message[])
+    .map((key) => ({ key, literal: key.replace(/\{\d+\}/g, '').trim().length }))
+    .filter(({ key, literal }) => /\{\d+\}/.test(key) && literal >= 6)
+    .sort((a, b) => b.literal - a.literal)
+    .map(({ key }) => ({
+      key,
+      order: [...key.matchAll(/\{(\d+)\}/g)].map((found) => Number(found[1])),
+      match: new RegExp(
+        `^${key
+          .split(/\{\d+\}/)
+          .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+          .join('([\\s\\S]*?)')}$`,
+      ),
+    })));
+}
+/**
+ * Translates application prose at the point of printing, so that errors and results stay
+ * English for scripts and logs. Text the catalogue does not know (provider data, names,
+ * commands) is returned as it is.
+ */
 export function knownMessage(message: string, language = currentLanguage()): string {
-  if (message.startsWith('Usage: ')) return translate('Usage', language) + message.slice(5);
-  if (Object.hasOwn(messages, message)) return translate(message as Message, language);
-  for (const key of [
-    'Applied migration mismatch: {0}',
-    '{0} optional provider is not configured.',
-    '{0} must be an absolute path.',
-    'No official published {0} found.',
-  ] as const) {
-    const [before, after] = key.split('{0}');
-    if (message.startsWith(before) && message.endsWith(after))
-      return translate(
-        key,
-        language,
-        message.slice(before.length, after ? -after.length : undefined),
-      );
+  if (language === 'en' || !message) return message;
+  const [, mark = '', body = ''] = /^(\s*(?:(?:✓|✗|!|·|›) )?)([\s\S]*)$/.exec(message) ?? [];
+  // Some catalogue entries carry their mark, most do not: try the whole text first.
+  const candidates: Array<[string, string]> = mark
+    ? [
+        ['', message],
+        [mark, body],
+      ]
+    : [['', body]];
+  for (const [prefix, text] of candidates) {
+    if (Object.hasOwn(messages, text)) return prefix + translate(text as Message, language);
+    if (text.startsWith('Usage: ')) return prefix + translate('Usage', language) + text.slice(5);
+    for (const { key, match, order } of templates()) {
+      const found = match.exec(text);
+      if (!found) continue;
+      const values: string[] = [];
+      order.forEach((index, at) => (values[index] = knownMessage(found[at + 1]!, language)));
+      return prefix + translate(key, language, ...values);
+    }
   }
-  return message;
+  return message.includes('\n')
+    ? message
+        .split('\n')
+        .map((line) => knownMessage(line, language))
+        .join('\n')
+    : message;
 }
 const errorLanguages = new WeakMap<object, Language>();
 export function rememberErrorLanguage(error: unknown, language: Language) {
