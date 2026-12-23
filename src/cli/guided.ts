@@ -818,12 +818,12 @@ export async function connectProvider(provider: Provider) {
     provider === 'apple-music' ? tr('callbackNotUsed') : `${tr('callback')}:\n${callback}`;
   showPanel(
     p.name,
-    `${providerSteps[currentLanguage()][provider]}\n\n${callbackDetails}\n\n${tr('create')}: ${p.portal}`,
+    `${providerSteps[currentLanguage()][provider]}\n\n${callbackDetails}\n\n${tr('create').replace(/:$/, '')}: ${p.portal}`,
   );
   if (provider === 'apple-music')
     showPanel(
       p.name,
-      `${providerSteps[currentLanguage()][provider]}\n\n${tr('appleToken')}\n\n${tr('create')}: ${p.portal}`,
+      `${providerSteps[currentLanguage()][provider]}\n\n${tr('appleToken')}\n\n${tr('create').replace(/:$/, '')}: ${p.portal}`,
     );
   if (replace && provider !== 'apple-music') {
     for (;;) {
@@ -951,7 +951,7 @@ export async function connectProvider(provider: Provider) {
   const authorizationUrl = `${new URL(callback).origin}/auth/providers/${provider}/start`;
   showPanel(
     tr('status'),
-    `\n${tr('appConfigured')}\n\n${provider === 'apple-music' ? tr('appleNext') : tr('next')}\n${restarted ? tr('restarted') : tr('saved')}`,
+    `\n${tr('appConfigured')}\n\n${provider === 'apple-music' ? tr('appleNext') : tr('next')}${replace ? `\n${restarted ? tr('restarted') : tr('saved')}` : ''}`,
   );
   if (replace && !restarted) showPanel(tr('restart'), tr('restart'));
   if ((online || restarted) && provider !== 'apple-music') {

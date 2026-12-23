@@ -270,8 +270,8 @@ export async function runOperator(
     }
     if (group === 'tools' && action === 'list') {
       const { TOOLS, TOOLSETS } = await import('./mcp/tool-manifest.js');
-      const profile = (process.env.JAMRELAY_TOOLSET || 'essential') as keyof typeof TOOLSETS;
-      const tools = [...new Set(TOOLSETS[profile] ?? TOOLSETS.essential)].map((name) => ({
+      const profile = (process.env.JAMRELAY_TOOLSET || 'all') as keyof typeof TOOLSETS;
+      const tools = [...new Set(TOOLSETS[profile] ?? TOOLSETS.all)].map((name) => ({
         name,
         permission: TOOLS[name]!.permission,
         read_only: TOOLS[name]!.readOnly,

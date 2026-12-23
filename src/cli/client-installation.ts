@@ -21,7 +21,7 @@ import { menuPanel, selectOption, showPanel } from './tui.js';
 import { isLoopbackHttp, probeHealth } from './network-context.js';
 import { McpOAuthStore, StaticOAuthClientRegistry } from '../mcp/oauth.js';
 import { openSqlite } from '../runtime/sqlite.js';
-import { currentLanguage, translator } from './i18n/index.js';
+import { currentLanguage, knownMessage, translator } from './i18n/index.js';
 
 const execute = promisify(execFile);
 export type InstallClient =
@@ -309,7 +309,7 @@ export async function installClient(client: InstallClient, endpoint: string) {
                 : `Use Streamable HTTP and OAuth discovery at ${endpoint}. Configure the client manually, authenticate, then request tools.`;
   showPanel(
     'Configuration generated',
-    `${docker ? 'Run these commands or edit configuration on your HOST (PowerShell on Windows), outside Docker. This container cannot configure host applications.\n\n' : ''}${instructions}\n\nNo owner password, recovery secret or provider credential belongs in client configuration.`,
+    `${docker ? 'Run these commands or edit configuration on your HOST (PowerShell on Windows), outside Docker. This container cannot configure host applications.\n\n' : ''}${knownMessage(instructions)}\n\nNo owner password, recovery secret or provider credential belongs in client configuration.`,
   );
   await save(client, endpoint, 'configuration_generated', instructions);
   if (
@@ -395,7 +395,7 @@ export async function installClient(client: InstallClient, endpoint: string) {
         );
         showPanel(
           'Failed',
-          `Could not apply/verify configuration. Check existing settings and permissions. Existing registrations were preserved. Review the manual fragment.\n${instructions}`,
+          `Could not apply/verify configuration. Check existing settings and permissions. Existing registrations were preserved. Review the manual fragment.\n${knownMessage(instructions)}`,
         );
       }
     }

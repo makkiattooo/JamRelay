@@ -3,7 +3,7 @@
  * cleared and no alternate screen is used, so what a command printed stays readable after it
  * ends. Menus and input lines redraw only themselves and leave one line with the answer.
  */
-import { knownMessage } from './i18n/index.js';
+import { currentLanguage, knownMessage } from './i18n/index.js';
 import { emitKeypressEvents } from 'node:readline';
 import {
   CancelledError,
@@ -74,7 +74,7 @@ type Menu = { title: string; labels: readonly string[]; details?: string };
 let menu: Menu | undefined;
 
 const word = (key: keyof typeof words) =>
-  words[key][(context.language ?? 'en') as 'en'] ?? words[key].en;
+  words[key][(context.language ?? currentLanguage()) as 'en'] ?? words[key].en;
 const out = (value: string) => process.stdout.write(value);
 
 export function setTuiContext(next: TuiContext) {

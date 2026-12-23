@@ -282,7 +282,7 @@ async function preferencesStep(w: Wizard): Promise<Outcome> {
   for (;;) {
     showPanel(
       word('preferences'),
-      `${word('channel')}: ${w.channel}\n${word('hints')}: ${w.hints ? t('yes') : t('no')}\n${word('sync')}: ${w.settings.JAMRELAY_SYNC_MINUTES ?? '30'}`,
+      `${word('channel')}: ${w.channel}\n${word('hints')}: ${w.hints ? t('yes') : t('no')}\n${word('sync')}: ${w.settings.JAMRELAY_SYNC_MINUTES ?? '20'}`,
     );
     const action = await choose(word('preferences'), [
       { value: 'continue', label: word('continue') },
@@ -297,9 +297,9 @@ async function preferencesStep(w: Wizard): Promise<Outcome> {
     );
     if (channel) w.channel = channel;
     w.hints = await promptConfirm(word('hints'), t('yes'), t('no'), w.hints);
-    const minutes = await promptText(word('sync'), w.settings.JAMRELAY_SYNC_MINUTES ?? '30');
+    const minutes = await promptText(word('sync'), w.settings.JAMRELAY_SYNC_MINUTES ?? '20');
     if (/^\d+$/.test(minutes) && Number(minutes) <= 1440) {
-      if (minutes !== (w.settings.JAMRELAY_SYNC_MINUTES ?? '30'))
+      if (minutes !== (w.settings.JAMRELAY_SYNC_MINUTES ?? '20'))
         w.settings.JAMRELAY_SYNC_MINUTES = minutes;
     }
   }
@@ -314,7 +314,7 @@ function summary(w: Wizard) {
     `${word('password')}: ${s.MCP_OWNER_PASSWORD_HASH ? word('set') : word('notSet')}`,
     `${word('spotify')}: ${s.SPOTIFY_CLIENT_ID ? word('set') : word('notSet')}`,
     `${word('channel')}: ${w.channel}`,
-    `${word('sync')}: ${s.JAMRELAY_SYNC_MINUTES ?? '30'}`,
+    `${word('sync')}: ${s.JAMRELAY_SYNC_MINUTES ?? '20'}`,
   ].join('\n');
 }
 

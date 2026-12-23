@@ -2164,4 +2164,7 @@ export const operatorRows = [
   ['Active rate limits', 'Aktywne limity', 'Aktive Limits', 'Limites actives', 'Límites activos'],
   ['Jobs', 'Zadania', 'Aufträge', 'Tâches', 'Tareas'],
   ['[options]', '[opcje]', '[Optionen]', '[options]', '[opciones]'],
+  ['Output dir', 'Katalog kopii', 'Zielordner', 'Dossier de sortie', 'Carpeta de salida'],
+  ['Previous state', 'Poprzedni stan', 'Vorheriger Stand', 'État précédent', 'Estado anterior'],
+  ['Restored', 'Przywrócono', 'Wiederhergestellt', 'Restauré', 'Restaurado'],
 ] as const satisfies readonly (readonly [string, string, string, string, string])[];
