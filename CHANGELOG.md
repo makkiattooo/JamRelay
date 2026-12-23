@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.1 — 2026-12-23
+
+### Fixed
+
+- `jamrelay update` and `jamrelay rollback` show the changes before asking, then their progress and result, directly in the terminal. In 2.1.0 this appeared only after the question, on a screen that closed again.
+
 ## 2.1.0 — 2026-12-23
 
 The tools were rebuilt: 43 instead of 96, one engine for every playlist change, and personalisation based on listening that is actually recorded. Read the [upgrade guide](https://makkiattooo.github.io/JamRelay/operations/upgrading) and reconnect your assistant after updating.
