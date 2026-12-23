@@ -9,6 +9,11 @@
 - Core read tools declare output schemas.
 - Releases are built as drafts by GitHub Actions and signed offline with `npm run release:sign`.
 
+### Security
+
+- The approval page shows the address that will receive access, not only the name the client chose.
+- Wrong owner passwords on the approval page are limited to 10 per five minutes, as on the sign-in page.
+
 ### Fixed
 
 - A request body that is not JSON now gets a JSON-RPC parse error.

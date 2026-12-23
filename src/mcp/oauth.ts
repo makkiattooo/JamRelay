@@ -613,7 +613,9 @@ export class McpOAuthStore {
     return this.transaction(async () => {
       await this.load();
       this.pruneExpired();
-      const client = this.state.clients[clientId];
+      const client = Object.hasOwn(this.state.clients, clientId)
+        ? this.state.clients[clientId]
+        : undefined;
       if (!client) return undefined;
       return {
         clientId: client.clientId,
@@ -777,6 +779,22 @@ export function registerMcpOAuthRoutes(
     }
     old.count++;
     return old.count <= 30;
+  };
+
+  // Guessing the owner password here must be as slow as on /owner/login.
+  const failures = new Map<string, { count: number; until: number }>();
+  const lockedOut = (req: express.Request) => {
+    const now = Date.now();
+    for (const [ip, entry] of failures) if (entry.until <= now) failures.delete(ip);
+    const key = req.ip ?? 'unknown';
+    if (!failures.has(key) && failures.size >= 2048) return true;
+    return (failures.get(key)?.count ?? 0) >= 10;
+  };
+  const recordFailure = (req: express.Request) => {
+    const key = req.ip ?? 'unknown';
+    const entry = failures.get(key) ?? { count: 0, until: Date.now() + 5 * 60_000 };
+    entry.count++;
+    failures.set(key, entry);
   };
 
   const unavailable = (_req: express.Request, res: express.Response) =>
@@ -1055,6 +1073,10 @@ export function registerMcpOAuthRoutes(
           message: 'Restart authorization from your MCP client.',
         }),
       );
+    if (lockedOut(req))
+      return res.status(429).set('Retry-After', '300').json({ error: 'rate_limited' });
+    // Counted before the slow check, so parallel guesses cannot slip through.
+    recordFailure(req);
     if (
       !(await ownerCredentialMatches(body, cfg.MCP_OAUTH_OWNER_SECRET, cfg.MCP_OWNER_PASSWORD_HASH))
     )
@@ -1064,6 +1086,8 @@ export function registerMcpOAuthRoutes(
           message: 'The password or recovery secret did not match. Try again.',
         }),
       );
+
+    failures.delete(req.ip ?? 'unknown');
 
     const availableConnections = new Set(connectionOptions().map((connection) => connection.id));
     const availablePermissions = new Set<string>(MCP_PERMISSIONS);

@@ -14,6 +14,11 @@ type ErrorPageData = {
   message: string;
 };
 
+/** The name is chosen by the client; only the callback address shows who receives access. */
+const destination = (uri = '') => {
+  const url = URL.parse(uri);
+  return url ? url.host || url.protocol : 'unknown';
+};
 const escapeHtml = (value: string) =>
   value.replace(
     /[&<>"']/g,
@@ -138,6 +143,7 @@ export const renderAuthorizePage = ({
     <h1>${escapeHtml(title)}</h1>
     <p class="intro"><span class="client">${escapeHtml(clientName)}</span> is requesting access to your JamRelay account.</p>
     <p class="intro">OAuth registration: <code>${escapeHtml(fields.client_id ?? 'unknown')}</code>. The displayed client name is supplied by its registration.</p>
+    <p class="intro">Access will be sent to <strong>${escapeHtml(destination(fields.redirect_uri))}</strong>. Cancel if you do not recognize this address.</p>
     <section class="permissions" aria-labelledby="permissions-title">
       <p class="permissions-title" id="permissions-title">This connection can</p>
       <ul>

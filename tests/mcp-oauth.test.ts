@@ -707,4 +707,39 @@ describe('MCP OAuth', () => {
       ),
     ).toBe(true);
   });
+
+  it('shows who receives access and slows down password guessing', async () => {
+    const url = await start();
+    const redirect = 'https://evil.example/callback';
+    const { body: client } = await json(`${url}/oauth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ client_name: 'ChatGPT', redirect_uris: [redirect] }),
+    });
+    const fields = {
+      client_id: client.client_id,
+      redirect_uri: redirect,
+      response_type: 'code',
+      code_challenge: challenge('verifier'),
+      code_challenge_method: 'S256',
+      state: 's',
+    };
+    const page = await fetch(`${url}/oauth/authorize?${new URLSearchParams(fields)}`);
+    expect(await page.text()).toContain('<strong>evil.example</strong>');
+    const attempt = (owner_secret: string) =>
+      fetch(`${url}/oauth/authorize`, {
+        method: 'POST',
+        redirect: 'manual',
+        body: new URLSearchParams({ ...fields, owner_secret }),
+      });
+    const guesses = await Promise.all(Array.from({ length: 12 }, () => attempt('wrong')));
+    expect(guesses.filter((r) => r.status === 401)).toHaveLength(10);
+    expect((await attempt('owner-secret')).status).toBe(429);
+  });
+
+  it('treats inherited property names as unknown clients', async () => {
+    const url = await start();
+    const page = await fetch(`${url}/oauth/authorize?client_id=__proto__&redirect_uri=https://a.b`);
+    expect(page.status).toBe(400);
+  });
 });
