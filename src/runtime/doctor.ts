@@ -43,7 +43,9 @@ export async function diagnose(fix = false): Promise<Check[]> {
   } catch {
     add('error', 'Runtime assets/migrations missing; reinstall the package.', 'jamrelay update');
   }
-  if (!existsSync(paths.config))
+  if (!existsSync(paths.config) && process.env.TOKEN_ENCRYPTION_KEY)
+    add('ok', 'Settings come from environment variables.');
+  else if (!existsSync(paths.config))
     add(
       'warning',
       'No saved configuration; run jamrelay setup (environment-only deployments are supported).',

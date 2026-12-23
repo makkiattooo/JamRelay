@@ -31,6 +31,13 @@ export const phrases = {
     'Une installation incomplète a été trouvée. Elle sera terminée sans rien perdre.',
     'Se ha encontrado una instalación incompleta. Se completará conservando lo existente.',
   ),
+  environment: p(
+    'This installation is configured through environment variables (for example the .env file of Docker Compose). Change them there and restart. Setup writes nothing. Check it with jamrelay doctor.',
+    'Ta instalacja jest skonfigurowana zmiennymi środowiskowymi (np. plikiem .env Docker Compose). Zmień je tam i zrestartuj. Kreator niczego nie zapisuje. Sprawdź: jamrelay doctor.',
+    'Diese Installation wird über Umgebungsvariablen konfiguriert (z. B. die .env-Datei von Docker Compose). Ändern Sie sie dort und starten Sie neu. Die Einrichtung schreibt nichts. Prüfen: jamrelay doctor.',
+    'Cette installation est configurée par des variables d’environnement (par exemple le fichier .env de Docker Compose). Modifiez-les là puis redémarrez. L’assistant n’écrit rien. Vérifiez avec jamrelay doctor.',
+    'Esta instalación se configura con variables de entorno (por ejemplo, el archivo .env de Docker Compose). Cámbielas allí y reinicie. El asistente no escribe nada. Compruebe con jamrelay doctor.',
+  ),
   invalid: p(
     'The saved configuration has a problem:',
     'Zapisana konfiguracja ma błąd:',

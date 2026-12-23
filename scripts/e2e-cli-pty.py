@@ -163,6 +163,18 @@ def _(home, env):
     assert open(env['JAMRELAY_CONFIG_PATH']).read() == before
 
 
+@case('an installation configured by the environment is left alone')
+def _(home, env):
+    env.update(TOKEN_ENCRYPTION_KEY='A' * 43 + '=', MCP_OAUTH_OWNER_SECRET='s' * 40,
+               PUBLIC_BASE_URL='https://music.example')
+    t = Terminal(['setup'], env)
+    t.expect('Language').send(ENTER)
+    t.expect('environment variables')
+    t.expect('Start JamRelay now').send(DOWN).send(ENTER)
+    assert t.wait() == 0
+    assert not os.path.exists(env['JAMRELAY_CONFIG_PATH'])
+
+
 @case('setup can go back a step')
 def _(home, env):
     t = Terminal(['setup'], env)

@@ -108,13 +108,19 @@ export function assets() {
   if (!readdirSync(runtimePath('db', 'migrations')).includes('0012_durable_queue.sql'))
     throw new Error('Runtime migration 0012 is missing; reinstall the package.');
 }
-export type SetupState = 'fresh' | 'complete' | 'incomplete' | 'invalid';
+export type SetupState = 'fresh' | 'complete' | 'incomplete' | 'invalid' | 'environment';
 
 export function detectState(saved: Record<string, string>): {
   state: SetupState;
   problem?: string;
 } {
-  if (!Object.keys(saved).length) return { state: 'fresh' };
+  if (!Object.keys(saved).length) {
+    // A deployment configured only through environment variables is installed, not new.
+    const { TOKEN_ENCRYPTION_KEY, MCP_OAUTH_OWNER_SECRET, PUBLIC_BASE_URL } = process.env;
+    return TOKEN_ENCRYPTION_KEY && MCP_OAUTH_OWNER_SECRET && PUBLIC_BASE_URL
+      ? { state: 'environment' }
+      : { state: 'fresh' };
+  }
   if (!saved.TOKEN_ENCRYPTION_KEY || !saved.MCP_OAUTH_OWNER_SECRET || !saved.PUBLIC_BASE_URL)
     return { state: 'incomplete' };
   try {
@@ -360,6 +366,11 @@ export async function setup(nonInteractive = false, reconfigure = false) {
       )
         settings[key] = value;
 
+    if (!nonInteractive && found.state === 'environment') {
+      showPanel(word('title'), word('environment'));
+      return undefined;
+    }
+
     let advanced = false;
     let editing = reconfigure || found.state !== 'complete';
     const running = await lockInstallation(paths.config).then(
@@ -372,7 +383,7 @@ export async function setup(nonInteractive = false, reconfigure = false) {
     if (!nonInteractive) {
       showPanel(
         word('title'),
-        `${word(found.state === 'fresh' ? 'fresh' : found.state)}${found.problem ? ` ${found.problem}` : ''}\n${t('Configuration')}: ${paths.config}${running ? `\n${word('running')}` : ''}`,
+        `${word(found.state)}${found.problem ? ` ${found.problem}` : ''}\n${t('Configuration')}: ${paths.config}${running ? `\n${word('running')}` : ''}`,
       );
       if (!reconfigure && found.state === 'complete') {
         const action = await choose(word('title'), [
