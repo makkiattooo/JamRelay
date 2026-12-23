@@ -1,8 +1,27 @@
 # Changelog
 
+## 2.0.1 — unreleased
+
+### Changed
+
+- Spotify is the only supported music service. Settings for SoundCloud, Apple Music and YouTube are ignored; stored data is kept.
+- Documentation rebuilt in English and Polish.
+- Core read tools declare output schemas.
+- Releases are built as drafts by GitHub Actions and signed offline with `npm run release:sign`.
+
+### Fixed
+
+- A request body that is not JSON now gets a JSON-RPC parse error.
+- Refused tool calls return the same error shape as failed ones.
+- The command line tests no longer depend on a fixed local port.
+
+### Added
+
+- `npm run release:backup-key` for a passphrase-encrypted copy of the release signing key.
+
 ## 2.0.0 — 2026-12-14
 
-Upgrading from 1.x: read [Upgrading](docs/upgrading.md) first and keep a copy of your data and encryption key.
+Upgrading from 1.x: read [Upgrading](https://makkiattooo.github.io/JamRelay/operations/upgrading) first and keep a copy of your data and encryption key.
 
 ### Breaking changes
 
@@ -248,7 +267,7 @@ npm ci
 npm run check
 ```
 
-See [JamRelay 1.3.0 release notes](docs/release-1.3.0.md).
+See [JamRelay 1.3.0 release notes](https://github.com/makkiattooo/JamRelay/blob/v2.0.0/docs/release-1.3.0.md).
 
 ## [1.2.0] - 2026-09-14
 
@@ -307,7 +326,7 @@ their own authentication and capability boundaries.
 Back up the database, provider credential store, MCP OAuth store, and secrets.
 Run `npm ci && npm run check`; startup applies forward migrations automatically.
 The migration chain has no automatic down migration. See [the 1.2.0 release
-guide](docs/release-1.2.0.md).
+guide](https://github.com/makkiattooo/JamRelay/blob/v2.0.0/docs/release-1.2.0.md).
 
 ### Known limitations
 

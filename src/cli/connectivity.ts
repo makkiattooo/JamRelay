@@ -1512,7 +1512,7 @@ async function confirmOriginChange(origin: string, local: boolean, language: Lan
   const callbacks = providerRedirectUris(origin);
   showPanel(
     t('redirectChanged', language),
-    `${t('redirectChanged', language)}\n\nSpotify: ${callbacks.spotify}\nSoundCloud: ${callbacks.soundcloud}\nYouTube: ${callbacks.youtube}`,
+    `${t('redirectChanged', language)}\n\nSpotify: ${callbacks.spotify}`,
   );
   if (await confirm(t('continue', language), language)) return true;
   showPanel(t('redirectCancelled', language), t('redirectCancelled', language));
@@ -1757,7 +1757,7 @@ async function verifyAndSave(
   let result = `✓ ${t(local ? 'localReady' : 'ready', language)}\n${t('mcpEndpoint', language)}: ${origin}/mcp\nOwner login: ${origin}/owner/login\nOAuth discovery: ${origin}/.well-known/oauth-authorization-server\nProtected resource: ${origin}/.well-known/oauth-protected-resource`;
   if (!local) {
     const cb = providerRedirectUris(origin);
-    result += `\n\n${t('callbacks', language)}\nSpotify: ${cb.spotify}\nSoundCloud: ${cb.soundcloud}\nYouTube: ${cb.youtube}\n${t('apple', language)}`;
+    result += `\n\n${t('callbacks', language)}\nSpotify: ${cb.spotify}`;
   }
   result += `\n\n${t('ownerCosts', language)}`;
   showPanel(t('ready', language), result);

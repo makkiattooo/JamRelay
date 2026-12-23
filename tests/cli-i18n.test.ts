@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { messages } from '../src/cli/i18n/messages.js';
 import {
@@ -39,6 +40,13 @@ vi.mock('../src/cli/tui.js', async (original) => ({
   },
 }));
 let root: string;
+// A fixed port can be reserved by the operating system (Windows), so ask for a free one.
+const port = await new Promise<number>((resolve) => {
+  const probe = createServer().listen(0, '127.0.0.1', () => {
+    const { port: free } = probe.address() as { port: number };
+    probe.close(() => resolve(free));
+  });
+});
 const ttyDescriptor = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY');
 let out: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -55,8 +63,8 @@ beforeEach(() => {
     MCP_OAUTH_STORE_PATH: join(root, 'oauth.json'),
     MCP_OAUTH_CLIENTS_PATH: join(root, 'clients.json'),
     HOST: '127.0.0.1',
-    PORT: '63241',
-    PUBLIC_BASE_URL: 'http://localhost:63241',
+    PORT: String(port),
+    PUBLIC_BASE_URL: `http://localhost:${port}`,
     TRUST_PROXY: 'false',
     LC_ALL: '',
     LC_MESSAGES: '',
@@ -130,7 +138,7 @@ it.each(languages)(
     const providerSettings = {
       SPOTIFY_CLIENT_ID: 'existing-id',
       SPOTIFY_CLIENT_SECRET: 'existing-secret',
-      SPOTIFY_REDIRECT_URI: 'http://localhost:63241/custom-callback',
+      SPOTIFY_REDIRECT_URI: `http://localhost:${port}/custom-callback`,
     };
     saveSettings(path, { ...saved, ...providerSettings });
     writeFileSync(saved.PROVIDER_CREDENTIAL_STORE_PATH, 'encrypted-sentinel');

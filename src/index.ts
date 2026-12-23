@@ -171,6 +171,16 @@ export function createApp(cfg: Config, provided?: Partial<AppDependencies>) {
   app.set('trust proxy', trustProxySetting(cfg.TRUST_PROXY));
   app.use(requestId);
   app.use(express.json({ limit: '2mb' }));
+  app.use(
+    '/mcp',
+    (error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+      const type = (error as { type?: string } | null)?.type;
+      if (type !== 'entity.parse.failed') return next(error);
+      return res
+        .status(400)
+        .json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
+    },
+  );
   app.use(express.urlencoded({ extended: false, limit: '16kb' }));
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');

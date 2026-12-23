@@ -57,6 +57,6 @@ describe('MCP provider control surface and toolsets', () => {
       .get('get_capabilities')!
       .callback({ provider: 'beta', connection_id: 'spotify-default' });
     expect(result.isError).toBe(true);
-    expect(JSON.parse(result.content[0].text).error).toBe('PROVIDER_TARGET_CONFLICT');
+    expect(JSON.parse(result.content[0].text).error.code).toBe('PROVIDER_TARGET_CONFLICT');
   });
 });

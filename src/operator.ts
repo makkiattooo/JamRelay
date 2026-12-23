@@ -170,14 +170,9 @@ export async function runOperator(
           .then((ok) => (ok ? 'reachable' : 'unhealthy'))
           .catch(() => 'not reachable in this network context'),
         database: getDatabaseStatus(),
-        providers_configured: [
-          'SPOTIFY_CLIENT_ID',
-          'SOUNDCLOUD_CLIENT_ID',
-          'APPLE_MUSIC_TEAM_ID',
-          'YOUTUBE_CLIENT_ID',
-        ]
+        providers_configured: ['SPOTIFY_CLIENT_ID']
           .filter((k) => Boolean(process.env[k]))
-          .map((k) => k.split('_CLIENT_ID')[0].toLowerCase()),
+          .map((k) => k.split('_CLIENT_ID')[0]!.toLowerCase()),
       };
     else if (group === 'diagnostics') result = listStateDiagnostics();
     else if (group === 'audit' && action === 'list') result = listAudit(Number(value) || 100);

@@ -104,9 +104,17 @@ describe('configuration', () => {
     expect(() => getConfig()).toThrow(/Incomplete Spotify provider configuration/);
   });
 
-  it('rejects a partial SoundCloud provider configuration clearly', () => {
-    useEnv({ ...baseEnv(), SOUNDCLOUD_CLIENT_ID: 'only-id' });
-    expect(() => getConfig()).toThrow(/Incomplete SoundCloud provider configuration/);
+  it('ignores settings of providers that are not released', () => {
+    useEnv({
+      ...baseEnv(),
+      SOUNDCLOUD_CLIENT_ID: 'only-id',
+      YOUTUBE_CLIENT_ID: 'x',
+      APPLE_MUSIC_TEAM_ID: 'y',
+    });
+    const config = getConfig();
+    expect(config.SOUNDCLOUD_CLIENT_ID).toBeUndefined();
+    expect(config.YOUTUBE_CLIENT_ID).toBeUndefined();
+    expect(config.APPLE_MUSIC_TEAM_ID).toBeUndefined();
   });
 
   it('requires encryption when Spotify credentials enable encrypted storage', () => {

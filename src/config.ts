@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
+import { withoutDisabledProviders } from './providers/enabled.js';
 
 export const APP_NAME = 'JamRelay';
 export const DEFAULT_PORT = 5267;
@@ -163,7 +164,8 @@ const schema = z.object({
 export type Config = z.infer<typeof schema>;
 
 export function getConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const c = schema.parse(env);
+  // Leftover settings of unreleased providers are ignored rather than failing startup.
+  const c = schema.parse(withoutDisabledProviders(env));
 
   const spotifyKeys = [
     'SPOTIFY_CLIENT_ID',

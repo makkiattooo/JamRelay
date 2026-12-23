@@ -28,6 +28,7 @@ import {
 } from '../runtime/installation.js';
 import { validateSettings } from '../runtime/setup.js';
 import { readState } from './state.js';
+import { ENABLED_PROVIDERS } from '../providers/enabled.js';
 
 type Provider = 'spotify' | 'soundcloud' | 'apple-music' | 'youtube';
 type Client = 'chatgpt' | 'codex' | 'gemini-cli' | 'claude' | 'cursor' | 'vscode' | 'generic';
@@ -1445,7 +1446,9 @@ export async function onboard() {
     },
   };
   const w = (key: string) => words[language][key] ?? words.en[key] ?? key;
-  const providers = Object.keys(providerRows) as Provider[];
+  const providers = (Object.keys(providerRows) as Provider[]).filter((p) =>
+    ENABLED_PROVIDERS.has(p),
+  );
   const clientOptions: { label: string; value: InstallClient }[] = [
     { label: 'Codex Desktop / CLI', value: 'codex' },
     { label: `Gemini CLI — ${w('experimental')}`, value: 'gemini-cli' },
@@ -1643,10 +1646,10 @@ export async function onboard() {
             ),
           );
           if (selected === 'claude-plugin') {
-            const packagePath = resolve('marketplace/jamrelay-claude-plugin-2.0.0.zip');
+            const packagePath = resolve('marketplace/jamrelay-claude-plugin-2.0.1.zip');
             showPanel(
               w('plugin'),
-              `${existsSync(packagePath) ? packagePath : 'marketplace/jamrelay-claude-plugin-2.0.0.zip'}\n\n${w('pluginHelp')}`,
+              `${existsSync(packagePath) ? packagePath : 'marketplace/jamrelay-claude-plugin-2.0.1.zip'}\n\n${w('pluginHelp')}`,
             );
             await pause();
           } else if (selected && selected !== 'back') {
@@ -1802,7 +1805,8 @@ export async function initialOnboarding() {
 
 export async function guidedConnect(kind: 'provider' | 'client', name: string, verify = false) {
   if (kind === 'provider') {
-    if (!Object.hasOwn(providerRows, name)) throw new Error('Unknown provider');
+    if (!Object.hasOwn(providerRows, name) || !ENABLED_PROVIDERS.has(name))
+      throw new Error('Unknown provider');
     return connectProvider(name as Provider);
   }
   if (

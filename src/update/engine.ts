@@ -167,7 +167,7 @@ export async function update(
         restored ? 'ROLLED_BACK' : 'ROLLBACK_FAILED',
         restored
           ? `${reason} The previous release ${plan.from} is running again.`
-          : `${reason} Automatic rollback also failed. The backup is in ${backup}; see docs/updating.md.`,
+          : `${reason} Automatic rollback also failed. The backup is in ${backup}; see docs/operations/updating.md.`,
       );
     } finally {
       process.off('SIGINT', interrupted);
@@ -255,7 +255,7 @@ export async function rollback(
       if (!restored)
         throw new UpdateError(
           'ROLLBACK_FAILED',
-          `Rollback failed. The backup is in ${journal.backup}; see docs/updating.md.`,
+          `Rollback failed. The backup is in ${journal.backup}; see docs/operations/updating.md.`,
         );
       return { from: journal.to, to: journal.from };
     }

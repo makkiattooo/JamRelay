@@ -143,7 +143,7 @@ export async function loadManifest(
   if (!keys.length)
     throw new UpdateError(
       'NO_TRUSTED_KEY',
-      'This build trusts no release signing key, so no release can be verified. See docs/updating.md.',
+      'This build trusts no release signing key, so no release can be verified. See docs/operations/updating.md.',
     );
   const manifestUrl = assetUrl(release, 'manifest.json');
   const signatureUrl = assetUrl(release, 'manifest.json.sig');

@@ -1,0 +1,39 @@
+# Update and roll back
+
+`jamrelay update` installs **published GitHub releases** that carry a manifest signed with the JamRelay release key. It never builds from `main` and never updates by itself.
+
+| Command                          | Effect                                            |
+| -------------------------------- | ------------------------------------------------- |
+| `jamrelay update --check`        | is there a newer release?                         |
+| `jamrelay update --dry-run`      | also check compatibility and disk space           |
+| `jamrelay update`                | show changes, ask, install                        |
+| `jamrelay update --channel beta` | include pre-releases                              |
+| `jamrelay update history`        | what happened on this machine                     |
+| `jamrelay rollback`              | undo the last update or finish an interrupted one |
+
+Before replacing anything it downloads and verifies the release, stops the server, backs up data and tries the database migration on a copy. If the new version is not healthy the old one is started again. `jamrelay rollback --restore-data` also restores the data copy; changes made since are lost.
+
+## Docker
+
+Run the command **on the host**, not in the container; JamRelay never gets the Docker socket. Install the host command once (Node.js 22.13 or later):
+
+```bash
+bash scripts/install-host-cli.sh ghcr.io/makkiattooo/jamrelay:<version>
+jamrelay update register --docker
+```
+
+Before an image is published, build the command from a checkout: `npm ci && npm run build && npm link`. After updating do not run `docker compose up --build`; it would rebuild old sources over the release.
+
+## Releases without a signature
+
+2.0.0 and older releases have no signed manifest and cannot be installed this way. Follow [Upgrade from 1.x](upgrading.md).
+
+## For maintainers
+
+Push a tag `v<version>` matching `package.json`. The workflow tests, builds the multi-platform image and package and creates a **draft**. On the machine holding the signing key:
+
+```bash
+git checkout v<version> && npm ci && npm run release:sign -- v<version>
+```
+
+Review and publish the draft. Make the container package public once, or hosts cannot pull it. Keep an encrypted copy of the key with `npm run release:backup-key -- <directory>`.

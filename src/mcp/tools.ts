@@ -20,6 +20,7 @@ import { APP_VERSION } from '../version.js';
 import { recordTool } from '../runtime/metrics.js';
 import { recordAudit } from '../db/audit.js';
 import { sanitizeProviderText } from './untrusted.js';
+import { OUTPUT_SCHEMAS } from './output-schemas.js';
 import { PLAYLIST_AUTOMATION_TOOL_NAMES } from '../playlists/automation.js';
 import { PLAYLIST_PERSONALIZATION_TOOL_NAMES } from '../playlists/personalization.js';
 import { ProviderRegistry } from '../providers/registry.js';
@@ -123,6 +124,15 @@ const compactPage = (p: any, kind: 'track' | 'artist' | 'album') => ({
     kind === 'track' ? track(x) : kind === 'artist' ? artist(x) : album(x),
   ),
 });
+/** Every failed tool call has the same shape, whether it failed before or during execution. */
+const toolError = (code: string, message: string, requestId: string) => {
+  const body = { error: { code, message, request_id: requestId } };
+  return {
+    isError: true,
+    content: [{ type: 'text' as const, text: JSON.stringify(body) }],
+    structuredContent: body,
+  };
+};
 const out = (data: unknown) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(data) }],
   structuredContent: data,
@@ -557,18 +567,7 @@ export function registerTools(
         let effectiveConnectionId: string | undefined;
         if (isDraining() && !metadata.readOnly) {
           clearTimeout(timer);
-          return {
-            isError: true,
-            content: [
-              {
-                type: 'text' as const,
-                text: JSON.stringify({
-                  error: 'SERVER_DRAINING',
-                  message: 'The server is shutting down.',
-                }),
-              },
-            ],
-          };
+          return toolError('SERVER_DRAINING', 'The server is shutting down.', requestId);
         }
         try {
           if (settings.safeMode && !metadata.readOnly)
@@ -592,15 +591,7 @@ export function registerTools(
         } catch (error) {
           const normalized = toApiError(error);
           clearTimeout(timer);
-          return {
-            content: [
-              {
-                type: 'text' as const,
-                text: JSON.stringify({ error: normalized.code, message: normalized.message }),
-              },
-            ],
-            isError: true,
-          };
+          return toolError(normalized.code, normalized.message, requestId);
         }
         const audit = (outcome: 'ok' | 'error') => {
           if (metadata.readOnly || args[0]?.dry_run === true) return;
@@ -753,6 +744,7 @@ export function registerTools(
         name,
         {
           ...config,
+          ...(OUTPUT_SCHEMAS[name] ? { outputSchema: OUTPUT_SCHEMAS[name] } : {}),
           annotations: {
             ...config.annotations,
             readOnlyHint: registrationMetadata.readOnly,

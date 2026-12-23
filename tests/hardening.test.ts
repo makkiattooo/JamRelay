@@ -184,3 +184,49 @@ describe('untrusted provider text and matching', () => {
     expect(toApiError(new TypeError('fetch failed'))).toMatchObject({ code: 'NETWORK_ERROR' });
   });
 });
+
+describe('MCP wire errors', () => {
+  it('answers malformed JSON with a JSON-RPC parse error', async () => {
+    const { root } = await server();
+    const response = await fetch(`${root}/mcp`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${'k'.repeat(40)}`, 'content-type': 'application/json' },
+      body: '{bad',
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ jsonrpc: '2.0', error: { code: -32700 } });
+  });
+
+  it('reports refused calls in the same shape as failed ones', async () => {
+    const { rpc } = await server();
+    const result = (
+      await rpc('tools/call', {
+        name: 'get_playlist',
+        arguments: { playlist_id: 'p'.repeat(22), connection_id: 'unknown' },
+      })
+    ).body.result;
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error).toMatchObject({ code: 'CONNECTION_NOT_GRANTED' });
+    const list = (await rpc('tools/call', { name: 'get_connections', arguments: {} })).body.result;
+    expect(list.structuredContent ?? {}).not.toBeInstanceOf(Array);
+  });
+});
+
+describe('output schemas', () => {
+  it('advertises them and returns results that satisfy them', async () => {
+    const { rpc } = await server();
+    const tools = (await rpc('tools/list')).body.result.tools;
+    const described = tools.filter((tool: any) => tool.outputSchema).map((tool: any) => tool.name);
+    expect(described).toEqual(
+      expect.arrayContaining(['get_server_info', 'get_playlist_tracks', 'get_my_playlists']),
+    );
+    for (const [name, args] of [
+      ['get_server_info', {}],
+      ['get_playlist_tracks', { playlist_id: 'p'.repeat(22) }],
+    ] as const) {
+      const result = (await rpc('tools/call', { name, arguments: args })).body.result;
+      expect(result.isError).toBeFalsy();
+      expect(result.structuredContent).toBeDefined();
+    }
+  });
+});

@@ -1,3 +1,4 @@
+import { ENABLED_PROVIDERS } from '../providers/enabled.js';
 import { hashOwnerPassword, passwordProblem, validPasswordHash } from '../mcp/owner-password.js';
 import { randomBytes } from 'node:crypto';
 import { existsSync, accessSync, constants, mkdirSync, readFileSync, readdirSync } from 'node:fs';
@@ -84,6 +85,7 @@ export function validateSettings(settings: Record<string, string>) {
       throw new Error(`${key} must be an absolute path.`);
   }
   if (config.APPLE_MUSIC_PRIVATE_KEY_PATH)
+    // only when that provider is enabled
     accessSync(config.APPLE_MUSIC_PRIVATE_KEY_PATH, constants.R_OK);
   return config;
 }
@@ -379,7 +381,7 @@ export async function setup(nonInteractive = false, reconfigure = false) {
       );
     const origin = effectiveBaseUrl(settings, effectiveEnv);
     settings.PUBLIC_BASE_URL = origin;
-    const providers = ['spotify', 'soundcloud', 'apple-music', 'youtube'];
+    const providers = [...ENABLED_PROVIDERS];
     if (!nonInteractive) setTuiContext({ step: null, total: null, language });
     const config = validateSettings(settings);
     for (const path of [
@@ -526,12 +528,7 @@ export async function doctor(json = false) {
         db.close();
       }
     } else warnings.push('Database not initialized; run jamrelay setup.');
-    for (const key of [
-      'SPOTIFY_CLIENT_ID',
-      'SOUNDCLOUD_CLIENT_ID',
-      'APPLE_MUSIC_TEAM_ID',
-      'YOUTUBE_CLIENT_ID',
-    ])
+    for (const key of ['SPOTIFY_CLIENT_ID'])
       if (!settings[key])
         warnings.push(`${key.split('_CLIENT_ID')[0]} optional provider is not configured.`);
   } catch (error) {

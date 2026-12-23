@@ -74,7 +74,7 @@ async function detect(options: Options): Promise<Deployment> {
   if (process.env.JAMRELAY_INSTALL_MODE === 'docker' || installation() === 'docker')
     throw new UpdateError(
       'RUN_ON_HOST',
-      'Updates run on the Docker host, not inside the container. Install the host CLI (docs/updating.md) and run jamrelay update there.',
+      'Updates run on the Docker host, not inside the container. Install the host CLI (docs/operations/updating.md) and run jamrelay update there.',
     );
   if (!options.kind || options.kind === 'docker') {
     const found = await detectDocker(run).catch(() => []);
@@ -140,7 +140,7 @@ export async function runUpdateCommand(command: string, args: string[]): Promise
     if (process.env.JAMRELAY_INSTALL_MODE === 'docker')
       throw new UpdateError(
         'RUN_ON_HOST',
-        'Updates run on the Docker host, not inside the container. Install the host CLI (docs/updating.md) and run jamrelay update there.',
+        'Updates run on the Docker host, not inside the container. Install the host CLI (docs/operations/updating.md) and run jamrelay update there.',
       );
     const store = new UpdateStore();
     const [first, ...rest] = args;
