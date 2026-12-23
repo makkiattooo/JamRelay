@@ -34,3 +34,6 @@ cli-state.json.lock/
 .deploy.env
 dist-release/
 /docs/audit/
+
+# Local release signing output
+/dist-release/
