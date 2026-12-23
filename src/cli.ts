@@ -172,9 +172,18 @@ async function showInteractiveHelp() {
   }
 }
 
+/**
+ * Commands that install or undo a release. They show the changes before asking and their
+ * progress afterwards, so they write to the terminal directly instead of to a panel.
+ */
+const isInstall = ([command, option = '']: string[]) =>
+  command === 'rollback' ||
+  (command === 'update' && !['check', 'channel', '--refresh', '--offline'].includes(option));
+
 export async function runCli(args: string[]) {
   const helpCommand = !args[0] || ['help', '--help', '-h'].includes(args[0]);
   const interactive = Boolean(
+    !isInstall(args) &&
     process.stdin.isTTY &&
     process.stdout.isTTY &&
     !args.includes('--json') &&
@@ -260,11 +269,7 @@ async function dispatchCli(args: string[]) {
   }
   try {
     // `update check` and `update channel` stay informational; everything else installs.
-    if (
-      command === 'rollback' ||
-      (command === 'update' &&
-        !['check', 'channel', '--refresh', '--offline'].includes(rest[0] ?? ''))
-    )
+    if (isInstall(args))
       return await (await import('./update/cli.js')).runUpdateCommand(command, rest);
     if (['info', 'update', 'changelog', 'notices', 'notifications'].includes(command)) {
       const information = await import('./cli/information.js');
