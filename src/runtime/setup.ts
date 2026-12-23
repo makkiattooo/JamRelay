@@ -1,5 +1,3 @@
-import { APP_VERSION } from '../version.js';
-import { ENABLED_PROVIDERS } from '../providers/enabled.js';
 import { hashOwnerPassword, passwordProblem, validPasswordHash } from '../mcp/owner-password.js';
 import { randomBytes } from 'node:crypto';
 import { existsSync, accessSync, constants, mkdirSync, readdirSync } from 'node:fs';
@@ -10,7 +8,6 @@ import { effectiveBaseUrl, getConfig, localBaseUrl } from '../config.js';
 import {
   currentLanguage,
   translator,
-  knownMessage,
   languages,
   rememberErrorLanguage,
   languageNames,

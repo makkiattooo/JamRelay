@@ -29,6 +29,8 @@ COPY --from=build /app/db ./db
 COPY --from=build /app/assets ./assets
 COPY --from=build /app/CHANGELOG.md /app/LICENSE /app/LICENSING.md /app/README.md ./
 COPY --from=build /app/.github ./.github
+# The host command is copied out of the image by scripts/install-host-cli.sh.
+COPY scripts/host/jamrelay ./scripts/host/jamrelay
 RUN mkdir /data && chown node:node /data
 USER node
 EXPOSE 5267

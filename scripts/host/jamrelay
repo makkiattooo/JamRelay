@@ -1,0 +1,27 @@
+#!/bin/sh
+# The jamrelay command on a Docker host. Everything else happens in the program itself,
+# which forwards to the container what has to run there. Installed by install-host-cli.sh.
+set -eu
+home=${JAMRELAY_CLI_HOME:-@HOME@}
+
+# A system-wide installation is managed as root: Docker access and one shared update state.
+case "${1:-}" in
+  --version | -v | --help | -h | help | completion) ;;
+  *)
+    if [ "@ROOT@" = yes ] && [ "$(id -u)" -ne 0 ]; then
+      exec sudo -- "$0" "$@"
+    fi
+    ;;
+esac
+
+command -v node >/dev/null 2>&1 || {
+  echo 'jamrelay: Node.js 22.13 or newer is required on this machine.' >&2
+  exit 127
+}
+[ -f "$home/dist/cli.js" ] || {
+  echo "jamrelay: the program files are missing in $home. Run install-host-cli.sh again." >&2
+  exit 127
+}
+JAMRELAY_HOST=1
+export JAMRELAY_HOST
+exec node "$home/dist/cli.js" "$@"

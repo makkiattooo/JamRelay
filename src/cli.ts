@@ -15,6 +15,8 @@ import { badFlag, findCommand, suggest, withoutFlagValues, type Command } from '
 import { completion, help } from './cli/help.js';
 import { CancelledError, isInteractive, setOutputOptions } from './cli/ui/term.js';
 import { fail, info, ok } from './cli/output.js';
+import { isContainer } from './cli/browser.js';
+import { attach } from './host/compose.js';
 
 export const cliHelp = (topic: string[] = []) => help(currentLanguage(), topic);
 
@@ -23,6 +25,7 @@ function watchConfigurationRequests(configPath: string) {
   const requestPath = `${dataPath}/.jamrelay-reconfigure-request.json`;
   let processing = false;
   let restarting = false;
+  let changed: string[] = [];
   const timer = setInterval(async () => {
     if (processing || !existsSync(requestPath)) return;
     processing = true;
@@ -54,6 +57,7 @@ function watchConfigurationRequests(configPath: string) {
       );
       clearInterval(timer);
       restarting = true;
+      changed = Object.keys(parsed.settings);
       process.kill(process.pid, 'SIGTERM');
     } catch (error) {
       try {
@@ -76,7 +80,11 @@ function watchConfigurationRequests(configPath: string) {
     }
   }, 500);
   timer.unref();
-  return { stop: () => clearInterval(timer), isRestarting: () => restarting };
+  return {
+    stop: () => clearInterval(timer),
+    isRestarting: () => restarting,
+    changed: () => changed,
+  };
 }
 /**
  * Commands that install or undo a release. They show the changes before asking and their
@@ -350,7 +358,18 @@ async function startForeground(config: string, args: string[]) {
     if (isInteractive() && !args.includes('--yes'))
       console.error('Starting JamRelay. Logs follow; press Ctrl+C to stop.');
     await (await import('./index.js')).startServer();
-    watchConfigurationRequests(paths.config);
+    const watcher = watchConfigurationRequests(paths.config);
+    // In Docker the restart policy starts the server again; elsewhere nothing would.
+    if (process.env.JAMRELAY_INSTALL_MODE !== 'docker' && !isContainer())
+      process.once('beforeExit', async () => {
+        if (!watcher.isRestarting()) return;
+        process.off('exit', unlock);
+        unlock();
+        // The new process must read the changed values from the file, not inherit the old ones.
+        for (const key of watcher.changed()) delete process.env[key];
+        // ponytail: one parent process stays per restart; a service manager avoids the chain.
+        process.exitCode = await attach(process.execPath, [process.argv[1]!, 'start', '--yes']);
+      });
   } catch (error) {
     unlock();
     throw error;

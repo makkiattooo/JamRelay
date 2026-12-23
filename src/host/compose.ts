@@ -161,7 +161,7 @@ export async function inContainer(target: DockerDeployment, args: string[]): Pro
  * container. Only the installed launcher owns its files, so nothing else is ever replaced.
  */
 export async function refreshHostCli(target: DockerDeployment, root = resolve(packageRoot)) {
-  if (process.env.JAMRELAY_HOST !== '1') return false;
+  if (process.env.JAMRELAY_HOST !== '1' && !/jamrelay[\\/]cli[\\/]?$/.test(root)) return false;
   const state = await containerState(target);
   if (!state.id) return false;
   const version = (directory: string) =>

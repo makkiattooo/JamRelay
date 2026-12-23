@@ -139,7 +139,7 @@ export class DockerTarget implements UpdateTarget {
       previous,
       await this.volume(),
       directory,
-      'tar -czf /backup/data.tar.gz -C /data .',
+      'tar -czf /backup/data.tar.gz -C /data . && tar -tzf /backup/data.tar.gz >/dev/null',
     );
     if (
       !existsSync(join(directory, 'data.tar.gz')) ||

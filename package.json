@@ -69,7 +69,8 @@
     "LICENSE",
     "README.md",
     "CHANGELOG.md",
-    ".github/cli/notices.json"
+    ".github/cli/notices.json",
+    "scripts/host/"
   ],
   "repository": {
     "type": "git",

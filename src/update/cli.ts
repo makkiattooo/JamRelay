@@ -50,6 +50,7 @@ export function parseOptions(args: string[]): Options {
     else if (arg === '--dry-run') options.dryRun = true;
     else if (arg === '--yes') options.yes = true;
     else if (arg === '--json') options.json = true;
+    else if (arg === '--quiet') continue;
     else if (arg === '--restore-data') options.restoreData = true;
     else if (arg === '--channel') {
       const channel = value();
@@ -122,19 +123,29 @@ async function confirmOnTerminal(question: string, yes: boolean) {
 }
 
 const describe = (plan: Plan) =>
-  plan.available
-    ? [
-        `Update available: ${plan.from} -> ${plan.to} (${plan.channel})`,
-        plan.migrates ? 'The database will be migrated.' : 'No database migration.',
-        '',
-        plan.notes || 'No release notes.',
-      ].join('\n')
-    : `JamRelay ${plan.from} is up to date (${plan.channel}).`;
+  [
+    'JamRelay Update',
+    `Installed version: ${plan.from}`,
+    `Release channel:   ${plan.channel}`,
+    '',
+    ...(plan.available
+      ? [
+          `Update available: ${plan.from} -> ${plan.to}`,
+          plan.migrates ? 'The database will be migrated.' : 'No database migration.',
+          'A backup is taken first; if the new version is not healthy, the old one comes back.',
+          'The server is unavailable for a short time while it restarts.',
+          '',
+          plan.notes || 'No release notes.',
+        ]
+      : ['✓ You are running the latest version of this channel.']),
+  ].join('\n');
 
 export async function runUpdateCommand(command: string, args: string[]): Promise<number> {
   const json = args.includes('--json');
   const print = (human: string, data: unknown) => console.log(json ? JSON.stringify(data) : human);
-  const log = (message: string) => console.error(`• ${message}`);
+  const log = (message: string) => {
+    if (!args.includes('--quiet')) console.error(`› ${message}`);
+  };
   try {
     // Checked before anything touches the file system: the container is read-only.
     if (process.env.JAMRELAY_INSTALL_MODE === 'docker')
@@ -203,6 +214,7 @@ export async function runUpdateCommand(command: string, args: string[]): Promise
       version: options.version,
       dryRun: options.dryRun,
     };
+    log('Checking for updates');
     if (options.check) {
       const { plan } = await check(dependencies, selection);
       print(describe(plan), plan);
@@ -222,7 +234,7 @@ export async function runUpdateCommand(command: string, args: string[]): Promise
       up_to_date: describe(result.plan),
       dry_run: `${describe(result.plan)}\n\nDry run: nothing was changed.`,
       cancelled: 'Cancelled. Nothing was changed.',
-      succeeded: `Updated ${result.plan.from} -> ${result.plan.to}.`,
+      succeeded: `✓ Updated ${result.plan.from} -> ${result.plan.to}. Verify: jamrelay status`,
     };
     print(messages[result.outcome], result);
     return 0;
@@ -232,7 +244,11 @@ export async function runUpdateCommand(command: string, args: string[]): Promise
       ? error.message
       : 'The update command failed. Check permissions and disk space.';
     if (json) console.log(JSON.stringify({ error: known ? error.code : 'FAILED', message }));
-    else console.error(message);
+    else {
+      console.error(`✗ ${message}`);
+      if (!known || !['USAGE', 'CONFIRMATION_REQUIRED', 'RUN_ON_HOST'].includes(error.code))
+        console.error('  For more detail run: jamrelay doctor');
+    }
     return known && error.code === 'USAGE' ? 2 : 1;
   }
 }
