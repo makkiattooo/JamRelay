@@ -11,6 +11,7 @@ import { DockerTarget, detectDocker } from '../src/update/docker-target.js';
 import { rollback, update } from '../src/update/engine.js';
 import { run, type Run } from '../src/update/exec.js';
 import { UpdateStore } from '../src/update/store.js';
+import { TOOL_DEFINITIONS } from '../src/mcp/tools/index.js';
 
 const from = process.argv[2] ?? 'v1.2.0';
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version as string;
@@ -179,7 +180,7 @@ await new EncryptedCredentialStore('/data/provider-credentials.json').save('spot
   await update(dependencies, { channel: 'stable' });
   assert.equal(health().version, version);
   assert.equal(account(), before.account);
-  assert.ok(toolCount() >= 96, `only ${toolCount()} tools after the update`);
+  assert.equal(toolCount(), TOOL_DEFINITIONS.length);
 
   console.log('== rollback');
   await rollback({ ...dependencies, confirm: async () => true });
