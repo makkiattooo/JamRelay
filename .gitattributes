@@ -1,2 +1,2 @@
-*.sql text eol=lf
-*.sh text eol=lf
+* text=auto eol=lf
+*.zip binary
