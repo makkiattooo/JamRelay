@@ -212,7 +212,6 @@ export function createApp(cfg: Config, provided?: Partial<AppDependencies>) {
     res.status(database.ready ? 200 : 503).json({
       status: database.ready ? 'ok' : 'error',
       version: APP_VERSION,
-      uptime_seconds: Math.floor(process.uptime()),
       database: {
         status: database.ready ? 'ok' : 'error',
         schemaVersion: database.currentVersion,
