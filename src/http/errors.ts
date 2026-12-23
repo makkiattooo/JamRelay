@@ -51,19 +51,13 @@ export function sendApiError(res: Response, error: ApiError) {
 
 /** Expected failures: [HTTP status, what happened and what to do next]. Keyed by error code or message. */
 const DOMAIN_ERRORS: Record<string, [number, string]> = {
-  snapshot_not_found: [
-    404,
-    'Snapshot not found. Use the snapshot_id returned by an earlier operation or snapshot_playlist.',
-  ],
+  snapshot_not_found: [404, 'Version not found. List the saved ones with get_playlist_versions.'],
   no_reversible_operation: [
     404,
     'No completed JamRelay change exists for this playlist, so there is nothing to undo.',
   ],
-  recipe_not_found: [404, 'Recipe not found. List recipes with playlist_recipe action "list".'],
-  chapter_not_found: [
-    404,
-    'Chapter or chapter set not found. Run chapterize_playlist with save=true first.',
-  ],
+  recipe_not_found: [404, 'Recipe not found. List recipes with manage_recipes action "list".'],
+  chapter_not_found: [404, 'Chapter not found. Run chapterize_playlist first.'],
   state_database_required: [
     503,
     'This operation needs the state database, which is not initialized.',
@@ -78,52 +72,49 @@ const DOMAIN_ERRORS: Record<string, [number, string]> = {
   ],
   playlist_would_be_emptied: [
     409,
-    'The operation would remove every track. Nothing was written; use remove_tracks_from_playlist if that is intended.',
+    'The operation would remove every track. Nothing was written; set allow_empty in plan_playlist_edit if that is intended.',
   ],
-  sync_confirmation_required: [400, 'Set confirm=true to apply a synchronization.'],
-  transfer_plan_must_be_dry_run: [400, 'Pass the unmodified output of plan_playlist_transfer.'],
-  transfer_plan_changed: [409, 'The transfer plan was modified. Create a new plan.'],
-  transfer_plan_invalid: [400, 'The transfer plan is invalid. Create a new plan.'],
-  transfer_destination_conflict: [
+  version_target_mismatch: [409, 'This version belongs to another playlist or account.'],
+  operation_not_found: [404, 'Operation not found. List the latest with get_operation.'],
+  operation_not_ready: [
     409,
-    'The plan targets another connection. Create a plan for this destination.',
+    'The operation is still running, already finished or needs a review. Check get_operation.',
   ],
-  source_connection_unavailable: [
+  operation_has_unresolved_tracks: [
     409,
-    'The source connection is unavailable. Check get_connections.',
+    'Some titles are unclear. See get_operation, then commit or cancel with manage_operation.',
   ],
-  destination_connection_unavailable: [
-    409,
-    'The destination connection is unavailable. Check get_connections.',
-  ],
-  source_playlist_read_unsupported: [501, 'The source provider cannot read playlists.'],
-  destination_playlist_capability_unsupported: [
-    501,
-    'The destination provider cannot rewrite playlists.',
-  ],
-  playlist_id_required: [400, 'A playlist_id is required.'],
   operation_cancelled: [499, 'The operation was cancelled.'],
   OPERATION_CANCELLED: [499, 'The operation was cancelled.'],
   CAPABILITY_UNAVAILABLE: [
     501,
-    'This provider does not support the operation. Check get_capabilities.',
+    'This provider does not support the operation. Check get_connections.',
   ],
   CAPABILITY_UNSUPPORTED: [
     501,
-    'This provider does not support the operation. Check get_capabilities.',
+    'This provider does not support the operation. Check get_connections.',
   ],
   resolver_alias_conflict: [409, 'This alias already points to another track.'],
   manual_track_metadata_mismatch: [409, 'The track does not match the given title and artist.'],
-  remember_track_provider_requires_provider_adapter: [
-    501,
-    'remember_track currently supports Spotify only.',
-  ],
+};
+
+/** Errors whose own message already says what is wrong and what to do. */
+const SELF_EXPLAINED: Record<string, number> = {
+  OPERATION_INVALID: 400,
+  SOURCE_INVALID: 400,
+  PLAN_NOT_FOUND: 404,
+  PLAN_EXPIRED: 409,
+  PLAN_BLOCKED: 409,
+  PLAN_NOT_READY: 409,
+  PLAYLIST_CHANGED: 409,
 };
 
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   if (error instanceof Error) {
     const key = (error as Error & { code?: unknown }).code;
+    if (typeof key === 'string' && Object.hasOwn(SELF_EXPLAINED, key))
+      return new ApiError(SELF_EXPLAINED[key]!, key, error.message);
     const code = typeof key === 'string' && key in DOMAIN_ERRORS ? key : error.message;
     if (Object.hasOwn(DOMAIN_ERRORS, code)) {
       const [status, message] = DOMAIN_ERRORS[code]!;
@@ -138,12 +129,6 @@ export function toApiError(error: unknown): ApiError {
     if (error.name === 'TimeoutError')
       return new ApiError(504, 'UPSTREAM_TIMEOUT', 'The upstream service did not respond in time.');
   }
-  if (error instanceof Error && error.message === 'provider_connection_conflict')
-    return new ApiError(
-      400,
-      'PROVIDER_TARGET_CONFLICT',
-      'The selected provider and connection do not match. Use get_connections to select one consistent target.',
-    );
   if (error instanceof Error && error.message === 'NO_MUSIC_ACCOUNTS')
     return new ApiError(
       409,
@@ -186,7 +171,7 @@ export function toApiError(error: unknown): ApiError {
     return new ApiError(
       501,
       'CAPABILITY_UNAVAILABLE',
-      'This provider does not support the requested operation, or no authorized account can perform it. Check get_capabilities and provider authorization.',
+      'This provider does not support the requested operation, or no authorized account can perform it. Check get_connections and provider authorization.',
       {
         capability: error.capability,
         ...(error.provider ? { provider: error.provider } : {}),
@@ -198,6 +183,13 @@ export function toApiError(error: unknown): ApiError {
       operation: error.operation,
       candidates: error.candidates,
     });
+  if (error instanceof ProviderApiError && /insufficient client scope/i.test(error.message))
+    return new ApiError(
+      403,
+      'RECONNECT_REQUIRED',
+      'The music account was connected before this feature existed and has not granted the permission. The owner must connect the account again.',
+      { provider: error.provider, connection_id: error.connectionId },
+    );
   if (error instanceof ProviderApiError) {
     const status =
       error.status === 429
@@ -213,7 +205,11 @@ export function toApiError(error: unknown): ApiError {
                 : 502;
     return new ApiError(
       status,
-      error.status === 429 ? 'RATE_LIMIT_EXCEEDED' : 'PROVIDER_UPSTREAM_ERROR',
+      error.status !== 429
+        ? 'PROVIDER_UPSTREAM_ERROR'
+        : error.providerCode === 'QUOTA_EXCEEDED'
+          ? 'QUOTA_EXCEEDED'
+          : 'RATE_LIMIT_EXCEEDED',
       error.message,
       {
         provider: error.provider,
@@ -226,13 +222,6 @@ export function toApiError(error: unknown): ApiError {
       error.retryAfter,
     );
   }
-  const coded = error as { code?: string } | null;
-  if (coded?.code === 'snapshot_target_mismatch')
-    return new ApiError(
-      409,
-      'SNAPSHOT_TARGET_MISMATCH',
-      'Snapshot belongs to another provider connection.',
-    );
   if (error instanceof SpotifyApiError) {
     if (error.status === 429)
       return new ApiError(

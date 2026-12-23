@@ -7,14 +7,12 @@ import {
   getJob,
   getJobItems,
   setJobStatus,
-  updateJobItem,
   recoverInterruptedJobs,
   claimEligibleJob,
 } from '../src/db/jobs.js';
 import { closeDatabase, initializeDatabase } from '../src/db/database.js';
 import { JobRunner } from '../src/db/job-runner.js';
 import { recordRateLimit } from '../src/db/state.js';
-import { registerAdvanced } from '../src/mcp/helpers.js';
 import { createApp } from '../src/index.js';
 import { SpotifyApiError } from '../src/spotify/errors.js';
 import { toolContext } from '../src/mcp/context.js';
@@ -148,155 +146,6 @@ describe('durable job regressions', () => {
     expect(getJob(id, 0, 1).status).toBe('running');
     expect(getJobItems(id)[0].status).toBe('pending');
   });
-
-  it('rejects an invalid commit phase without Spotify mutation', async () => {
-    await setup();
-    const id = createJob(
-      'bulk_add_tracks',
-      { phase: 'resolving', playlist_id: 'playlist' },
-      directItems(1),
-    );
-    const json = vi.fn(async () => null);
-    const callbacks = new Map<string, (a: any) => Promise<any>>();
-    registerAdvanced(
-      {
-        registerTool(n: string, _c: unknown, cb: any) {
-          callbacks.set(n, cb);
-        },
-      },
-      { request: async () => null, json } as any,
-      true,
-    );
-    const result = await callbacks.get('commit_job')!({ job_id: id });
-    expect(result.structuredContent.error).toBe('invalid_commit_state');
-    expect(json).not.toHaveBeenCalled();
-  });
-
-  it('commit_job writes ordered URIs and preserves deferred options', async () => {
-    await setup();
-    const id = createJob(
-      'bulk_add_tracks',
-      {
-        phase: 'ready_to_commit',
-        playlist_id: 'playlist',
-        strict: true,
-        skip_existing: true,
-        skip_duplicates: true,
-        dry_run: false,
-      },
-      directItems(3),
-    );
-    const rows = getJobItems(id);
-    const uris = ['spotify:track:a', 'spotify:track:existing', 'spotify:track:a'];
-    rows.forEach((row, i) =>
-      updateJobItem(row.id, 'completed', { resolution: { status: 'matched', uri: uris[i] } }),
-    );
-    const writes: string[][] = [];
-    const callbacks = new Map<string, (a: any) => Promise<any>>();
-    registerAdvanced(
-      {
-        registerTool(n: string, _c: unknown, cb: any) {
-          callbacks.set(n, cb);
-        },
-      },
-      {
-        request: async (p: string) =>
-          p.startsWith('/playlists/')
-            ? { items: [{ item: { uri: 'spotify:track:existing' } }], next: null }
-            : null,
-        json: async (_p: string, body: any) => {
-          writes.push(body.uris);
-          return {};
-        },
-      } as any,
-      true,
-    );
-    const result = await callbacks.get('commit_job')!({ job_id: id });
-    expect(result.structuredContent.job_status).toBe('completed');
-    expect(writes.flat()).toEqual(['spotify:track:a']);
-    expect(getJob(id, 0, 1).status).toBe('completed');
-  });
-
-  it('deferred dry_run persists completed state and performs no mutation', async () => {
-    await setup();
-    const id = createJob(
-      'bulk_add_tracks',
-      { phase: 'ready_to_commit', playlist_id: 'playlist', strict: true, dry_run: true },
-      [{ resolution: { status: 'matched', uri: 'spotify:track:a' } }],
-    );
-    updateJobItem(getJobItems(id)[0].id, 'completed', {
-      resolution: { status: 'matched', uri: 'spotify:track:a' },
-    });
-    const json = vi.fn(async () => {
-      throw new Error('mutation');
-    });
-    const callbacks = new Map<string, (a: any) => Promise<any>>();
-    registerAdvanced(
-      {
-        registerTool(n: string, _c: unknown, cb: any) {
-          callbacks.set(n, cb);
-        },
-      },
-      { request: async () => null, json } as any,
-      true,
-    );
-    await callbacks.get('commit_job')!({ job_id: id });
-    expect(json).not.toHaveBeenCalled();
-    expect(getJob(id, 0, 1)).toMatchObject({
-      status: 'completed',
-      payload: { phase: 'completed', dry_run: true },
-    });
-  });
-
-  it('deferred create playlist removes duplicates in first-occurrence order at commit time', async () => {
-    await setup();
-    const id = createJob(
-      'create_playlist_from_tracks',
-      {
-        phase: 'ready_to_commit',
-        name: 'Deferred',
-        strict: true,
-        skip_duplicates: true,
-        dry_run: false,
-      },
-      Array.from({ length: 5 }, () => ({})),
-    );
-    const rows = getJobItems(id);
-    const uris = [
-      'spotify:track:b',
-      'spotify:track:a',
-      'spotify:track:b',
-      'spotify:track:c',
-      'spotify:track:a',
-    ];
-    rows.forEach((row, i) =>
-      updateJobItem(row.id, 'completed', { resolution: { status: 'matched', uri: uris[i] } }),
-    );
-    const calls: Array<{ path: string; uris?: string[] }> = [];
-    const callbacks = new Map<string, (a: any) => Promise<any>>();
-    registerAdvanced(
-      {
-        registerTool(n: string, _c: unknown, cb: any) {
-          callbacks.set(n, cb);
-        },
-      },
-      {
-        request: async () => null,
-        json: async (path: string, body: any) => {
-          calls.push({ path, uris: body.uris });
-          return path === '/me/playlists' ? { id: 'created-playlist' } : {};
-        },
-      } as any,
-      true,
-    );
-    const result = await callbacks.get('commit_job')!({ job_id: id });
-    expect(result.structuredContent.job_status).toBe('completed');
-    expect(calls.map((x) => x.path)).toEqual([
-      '/me/playlists',
-      '/playlists/created-playlist/items',
-    ]);
-    expect(calls[1].uris).toEqual(['spotify:track:b', 'spotify:track:a', 'spotify:track:c']);
-  });
 });
 
 describe('Express MCP body limit', () => {
@@ -313,6 +162,7 @@ describe('Express MCP body limit', () => {
     MCP_API_KEY: 'test-key',
     TRUST_PROXY: 'false',
     SPOTIFY_MARKET: 'PL',
+    JAMRELAY_TOOLSET: 'all',
   };
   async function request(payload: unknown) {
     await setup();
@@ -347,39 +197,27 @@ describe('Express MCP body limit', () => {
       : raw;
     return { status: response.status, body: JSON.parse(json ?? '{}') };
   }
-  it('accepts a realistic multi-thousand-track MCP payload under 2mb', async () => {
-    const response = await request({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: {
-        name: 'create_bulk_job',
-        arguments: {
-          type: 'bulk_add_tracks',
-          items: Array.from({ length: 10000 }, (_, i) => ({ id: `spotify:track:${i}` })),
-        },
+  const importOf = (count: number, title: string) => ({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: {
+      name: 'import_playlist',
+      arguments: {
+        format: 'txt',
+        dry_run: true,
+        content: Array.from({ length: count }, (_, i) => `${title} ${i}\tArtist ${i}`).join('\n'),
       },
-    });
+    },
+  });
+  it('accepts a payload of a thousand tracks', async () => {
+    const response = await request(importOf(1000, 'x'.repeat(500)));
     expect(response.status).toBe(200);
-    expect(response.body.result?.content?.[0]?.text).toContain('job_id');
     expect(response.body.result?.isError).not.toBe(true);
+    expect(JSON.parse(response.body.result.content[0].text)).toMatchObject({ tracks: 1000 });
   });
   it('rejects a payload above 2mb', async () => {
-    const response = await request({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: {
-        name: 'create_bulk_job',
-        arguments: {
-          type: 'bulk_add_tracks',
-          items: Array.from({ length: 10000 }, () => ({
-            title: 'x'.repeat(300),
-            artist: 'y'.repeat(300),
-          })),
-        },
-      },
-    });
+    const response = await request(importOf(5000, 'x'.repeat(500)));
     expect(response.status).toBe(400);
     expect(response.body.error).toMatchObject({ code: 'INVALID_REQUEST' });
     expect(response.body.error.message).toMatch(/too large/i);

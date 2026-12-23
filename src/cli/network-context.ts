@@ -26,28 +26,40 @@ export function probeOrigins(origin: string) {
     ? [...new Set([primary, `http://127.0.0.1:${process.env.PORT || '5267'}`])]
     : [primary];
 }
-export async function probeHealth(origin: string) {
+export type RunningServer = { status?: string; version?: string; schemaState?: string };
+
+/** What the server that is actually running says about itself. */
+export async function runningServer(origin: string): Promise<RunningServer | null> {
   for (const target of probeOrigins(origin)) {
     try {
-      if (await healthyAt(target)) return true;
+      const response = await fetch(new URL('/health', target), {
+        signal: AbortSignal.timeout(2000),
+        redirect: 'manual',
+      });
+      const body = (await response.json()) as {
+        status?: string;
+        version?: string;
+        database?: { schemaState?: string };
+      };
+      if (typeof body.version === 'string')
+        return {
+          status: response.ok ? body.status : 'unhealthy',
+          version: body.version,
+          schemaState: body.database?.schemaState,
+        };
     } catch {
       /* Try container loopback for docker exec. */
     }
   }
-  return false;
+  return null;
 }
-async function healthyAt(target: string) {
-  const response = await fetch(new URL('/health', target), {
-    signal: AbortSignal.timeout(2000),
-    redirect: 'manual',
-  });
-  if (!response.ok) return false;
-  const body = (await response.json()) as {
-    status?: string;
-    version?: string;
-    database?: { schemaState?: string };
-  };
-  return (
-    body.status === 'ok' && body.version === APP_VERSION && body.database?.schemaState === 'current'
+
+export async function probeHealth(origin: string) {
+  const server = await runningServer(origin);
+  return Boolean(
+    server &&
+    server.status === 'ok' &&
+    server.version === APP_VERSION &&
+    server.schemaState === 'current',
   );
 }

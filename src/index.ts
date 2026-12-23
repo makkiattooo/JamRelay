@@ -18,7 +18,11 @@ import { SpotifyProviderAdapter } from './spotify/provider-adapter.js';
 import { ProviderRegistry } from './providers/registry.js';
 import { providerNotConfigured } from './http/errors.js';
 import { APP_VERSION } from './version.js';
-import { registerTools } from './mcp/tools.js';
+import { registerTools } from './mcp/tools/index.js';
+import { LEGACY_TOOLS } from './mcp/legacy-tools.js';
+import { createServices, type Services } from './mcp/services.js';
+import { commitJob } from './playlists/add.js';
+import { recoverInterruptedPlans } from './playlists/plans.js';
 import { McpOAuthStore, registerMcpOAuthRoutes } from './mcp/oauth.js';
 import { oauthPageHeaders } from './mcp/oauth-authorize-page.js';
 import {
@@ -44,12 +48,7 @@ import { AppleMusicAuth } from './apple-music/auth.js';
 import { AppleMusicProviderAdapter } from './apple-music/provider-adapter.js';
 import { YouTubeAuth } from './youtube/auth.js';
 import { YouTubeProviderAdapter } from './youtube/provider-adapter.js';
-import {
-  initializeDatabase,
-  closeDatabase,
-  getDatabaseStatus,
-  isDatabaseInitialized,
-} from './db/database.js';
+import { initializeDatabase, closeDatabase, getDatabaseStatus } from './db/database.js';
 import { beginDraining, isDraining, waitForOperations } from './runtime/lifecycle.js';
 export type AppDependencies = {
   auth?: SpotifyAuth;
@@ -382,20 +381,18 @@ export function createApp(cfg: Config, provided?: Partial<AppDependencies>) {
       );
     return oauthStore.accessPolicy(value, `${cfg.PUBLIC_BASE_URL.replace(/\/$/, '')}/mcp`);
   };
+  const services = createServices(registry, new TrackResolver(safeClient), {
+    logger,
+    syncMinutes: cfg.JAMRELAY_SYNC_MINUTES,
+  });
   const mcpHandler = createMcpHandler(
     () => {
       const server = new McpServer({ name: 'jamrelay', version: APP_VERSION });
-      const resolver = new TrackResolver(safeClient);
-      registerTools(
-        server,
-        safeClient,
+      registerTools(server, services, {
+        toolset: cfg.JAMRELAY_TOOLSET,
+        safeMode: cfg.JAMRELAY_SAFE_MODE === 'true',
         logger,
-        isDatabaseInitialized(),
-        registry,
-        cfg.JAMRELAY_TOOLSET,
-        resolver,
-        { safeMode: cfg.JAMRELAY_SAFE_MODE === 'true' },
-      );
+      });
       return server;
     },
     { legacy: 'stateless' },
@@ -412,23 +409,27 @@ export function createApp(cfg: Config, provided?: Partial<AppDependencies>) {
     const access = await authorized(req);
     if (access) await oauthStore.recordActivity(access.clientId);
     // Unknown names go on to the MCP server, which reports them as unknown.
-    if (
-      access &&
-      req.body?.method === 'tools/call' &&
-      getToolSecurityMetadata(String(req.body.params?.name ?? ''))
-    ) {
+    const called = req.body?.method === 'tools/call' ? String(req.body.params?.name ?? '') : '';
+    const replaced = Object.hasOwn(LEGACY_TOOLS, called) ? LEGACY_TOOLS[called] : undefined;
+    if (access && (replaced || getToolSecurityMetadata(called))) {
       try {
-        McpPermissionEngine.assert(access, String(req.body.params?.name ?? ''));
+        if (replaced)
+          throw new ApiError(
+            410,
+            'TOOL_REPLACED',
+            `${called} was replaced in JamRelay 2.1. ${replaced.how} Reload the tool list of the client.`,
+            { use: replaced.tools },
+          );
+        McpPermissionEngine.assert(access, called);
       } catch (error) {
-        const normalized = toApiError(error);
-        const detail = { code: normalized.code, message: normalized.message };
+        const { code, message, details } = toApiError(error);
+        const detail = { code, message, ...(details ? { details } : {}) };
         return res.json({
           jsonrpc: '2.0',
           id: req.body.id ?? null,
           result: {
             isError: true,
             content: [{ type: 'text', text: JSON.stringify({ error: detail }) }],
-            structuredContent: { error: detail },
           },
         });
       }
@@ -515,13 +516,7 @@ export function createApp(cfg: Config, provided?: Partial<AppDependencies>) {
     sendApiError(res, new ApiError(404, 'RESOURCE_NOT_FOUND', 'Resource not found.')),
   );
   app.use(apiErrorHandler);
-  (
-    app as typeof app & { jamrelayClient: SpotifyClient; jamrelayRegistry: ProviderRegistry }
-  ).jamrelayClient = safeClient;
-  (
-    app as typeof app & { jamrelayClient: SpotifyClient; jamrelayRegistry: ProviderRegistry }
-  ).jamrelayRegistry = registry;
-  return app;
+  return Object.assign(app, { services });
 }
 export async function startServer(
   cfg = getConfig(),
@@ -548,16 +543,17 @@ export async function startServer(
     logger,
   });
   recoverInterruptedJobs();
+  recoverInterruptedPlans();
   const app = createApp(cfg, { logger });
+  const { services }: { services: Services } = app;
   const jobRunner = new JobRunner(
-    providerJobResolver(
-      (app as typeof app & { jamrelayRegistry: ProviderRegistry }).jamrelayRegistry,
-      new TrackResolver((app as typeof app & { jamrelayClient: SpotifyClient }).jamrelayClient),
-    ),
+    providerJobResolver(services.registry, services.resolver),
     logger,
     new McpOAuthStore(cfg.MCP_OAUTH_STORE_PATH),
+    (id) => commitJob(services.playlists, id),
   );
   jobRunner.start();
+  if (cfg.JAMRELAY_SYNC_MINUTES) services.taste.start();
   const server = app.listen(cfg.PORT, cfg.HOST, () =>
     logger.info(
       { event: 'startup', host: cfg.HOST, port: cfg.PORT },
@@ -569,7 +565,7 @@ export async function startServer(
     if (shuttingDown) return;
     shuttingDown = true;
     beginDraining();
-    const stopped = jobRunner.stop();
+    const stopped = Promise.all([jobRunner.stop(), services.taste.stop()]);
     logger.info({ event: 'shutdown', signal }, `${APP_NAME} shutdown requested`);
     let closed = false;
     const finish = () => {

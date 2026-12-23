@@ -1,84 +1,115 @@
 import { randomUUID } from 'node:crypto';
-import { getDatabase, isDatabaseInitialized } from '../db/database.js';
-import type { PlaylistRule } from './rules.js';
-export type PlaylistRecipe = {
-  recipeId: string;
+import { VERSION_KINDS } from '../music/versions.js';
+import { requireDatabase } from '../taste/history.js';
+import { OPERATION_SCHEMA, type Operation } from './operations.js';
+
+export type Recipe = {
+  recipe_id: string;
   name: string;
   description: string;
-  rules: PlaylistRule[];
-  operations: Record<string, unknown>;
   version: number;
-  createdAt: number;
-  updatedAt: number;
+  operations: Operation[];
+  /** Rules of a recipe saved before 2.1 that have no matching operation. */
+  dropped_rules?: string[];
 };
-const db = () => {
-  if (!isDatabaseInitialized())
-    throw Object.assign(new Error('State database is required for playlist recipes.'), {
-      code: 'state_database_required',
-    });
-  return getDatabase();
+
+/** Recipes from 2.0 held rules that were only reported. The ones with an equivalent now run. */
+export function convertRules(rules: Array<Record<string, any>>) {
+  const operations: unknown[] = [];
+  const spacing: Record<string, unknown> = {};
+  const dropped: string[] = [];
+  const remove = (where: Record<string, unknown>) => operations.push({ op: 'remove', where });
+  for (const { type, value, values } of rules) {
+    if (type === 'max_artist_share') operations.push({ op: 'limit', max_artist_share: value });
+    else if (type === 'max_tracks_per_artist')
+      operations.push({ op: 'limit', max_per_artist: value });
+    else if (type === 'max_tracks_per_album')
+      operations.push({ op: 'limit', max_per_album: value });
+    else if (type === 'exclude_artists') remove({ artists: values });
+    else if (type === 'exclude_albums') remove({ albums: values });
+    else if (type === 'exclude_explicit' && value !== false) remove({ explicit: true });
+    else if (type === 'include_explicit_only' && value !== false) remove({ explicit: false });
+    else if (type === 'exclude_title_patterns')
+      for (const pattern of values) remove({ title_contains: pattern });
+    else if (type === 'exclude_version_types') {
+      const kinds = values
+        .map((x: string) => x.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`))
+        .filter((x: string) => (VERSION_KINDS as readonly string[]).includes(x));
+      if (kinds.length) remove({ versions: kinds });
+      if (kinds.length < values.length) dropped.push(type);
+    } else if (type === 'max_track_duration_ms') remove({ longer_than_minutes: value / 60_000 });
+    else if (type === 'min_track_duration_ms') remove({ shorter_than_minutes: value / 60_000 });
+    else if (type === 'max_tracks') operations.push({ op: 'trim', max_tracks: value });
+    else if (type === 'target_duration_ms')
+      operations.push({ op: 'trim', max_minutes: value / 60_000 });
+    else if (type === 'require_unique_tracks' && value !== false)
+      operations.unshift({ op: 'dedupe', match: 'exact' });
+    else if (type === 'min_artist_gap') spacing.artist_gap = value;
+    else if (type === 'min_album_gap') spacing.album_gap = value;
+    else if (type === 'forbid_adjacent_same_artist' && value !== false) spacing.artist_gap ??= 1;
+    else dropped.push(String(type));
+  }
+  if (Object.keys(spacing).length) operations.push({ op: 'space', artist_gap: 0, ...spacing });
+  const valid = operations.flatMap((operation) => {
+    const parsed = OPERATION_SCHEMA.safeParse(operation);
+    if (!parsed.success) dropped.push(String((operation as any).op));
+    return parsed.success ? [parsed.data] : [];
+  });
+  return { operations: valid, dropped };
+}
+
+const decode = (row: any): Recipe => {
+  const payload = JSON.parse(row.payload_json);
+  const base = {
+    recipe_id: row.id,
+    name: row.name,
+    description: row.description,
+    version: row.version,
+  };
+  if (Array.isArray(payload.operations)) return { ...base, operations: payload.operations };
+  const { operations, dropped } = convertRules(payload.rules ?? []);
+  return { ...base, operations, ...(dropped.length ? { dropped_rules: dropped } : {}) };
 };
-const decode = (row: any): PlaylistRecipe => ({
-  recipeId: row.id,
-  name: row.name,
-  description: row.description,
-  version: row.version,
-  ...JSON.parse(row.payload_json),
-  createdAt: row.created_at,
-  updatedAt: row.updated_at,
-});
-export function createRecipe(input: {
+
+export const listRecipes = () =>
+  (requireDatabase().prepare('SELECT * FROM playlist_recipes ORDER BY name').all() as any[]).map(
+    decode,
+  );
+
+/** Accepts the ID or the name. */
+export function getRecipe(ref: string): Recipe {
+  const row = requireDatabase()
+    .prepare('SELECT * FROM playlist_recipes WHERE id=? OR name=?')
+    .get(ref, ref);
+  if (!row) throw new Error('recipe_not_found');
+  return decode(row);
+}
+
+export function saveRecipe(input: {
   name: string;
   description?: string;
-  rules: PlaylistRule[];
-  operations?: Record<string, unknown>;
-}) {
-  const d = db(),
-    now = Date.now(),
-    id = `recipe_${randomUUID()}`,
-    payload = JSON.stringify({ rules: input.rules, operations: input.operations ?? {} });
-  d.prepare('INSERT INTO playlist_recipes VALUES (?, ?, ?, 1, ?, ?, ?)').run(
-    id,
-    input.name,
-    input.description ?? '',
-    payload,
-    now,
-    now,
-  );
-  return getRecipe(id)!;
-}
-export function getRecipe(id: string) {
-  if (!id) throw Object.assign(new Error('recipe_id is required.'), { code: 'recipe_not_found' });
-  const row = db().prepare('SELECT * FROM playlist_recipes WHERE id=?').get(id) as any;
-  return row ? decode(row) : null;
-}
-export function listRecipes() {
-  return (db().prepare('SELECT * FROM playlist_recipes ORDER BY name').all() as any[]).map(decode);
-}
-export function updateRecipe(
-  id: string,
-  input: {
-    name?: string;
-    description?: string;
-    rules?: PlaylistRule[];
-    operations?: Record<string, unknown>;
-  },
-) {
-  const current = getRecipe(id);
-  if (!current)
-    throw Object.assign(new Error('Recipe was not found.'), { code: 'recipe_not_found' });
-  const next = { ...current, ...input, version: current.version + 1, updatedAt: Date.now() },
-    payload = JSON.stringify({ rules: next.rules, operations: next.operations });
-  db()
+  operations: Operation[];
+}): Recipe {
+  const now = Date.now();
+  requireDatabase()
     .prepare(
-      'UPDATE playlist_recipes SET name=?, description=?, version=?, payload_json=?, updated_at=? WHERE id=?',
+      `INSERT INTO playlist_recipes (id,name,description,version,payload_json,created_at,updated_at)
+       VALUES (?,?,?,1,?,?,?) ON CONFLICT(name) DO UPDATE SET
+       description=excluded.description,version=version+1,payload_json=excluded.payload_json,updated_at=excluded.updated_at`,
     )
-    .run(next.name, next.description, next.version, payload, next.updatedAt, id);
-  return getRecipe(id)!;
+    .run(
+      `recipe_${randomUUID()}`,
+      input.name,
+      input.description ?? '',
+      JSON.stringify({ operations: input.operations }),
+      now,
+      now,
+    );
+  return getRecipe(input.name);
 }
-export function deleteRecipe(id: string) {
-  const result = db().prepare('DELETE FROM playlist_recipes WHERE id=?').run(id);
-  if (!result.changes)
-    throw Object.assign(new Error('Recipe was not found.'), { code: 'recipe_not_found' });
-  return { deleted: true, recipe_id: id };
+
+export function deleteRecipe(ref: string) {
+  const { recipe_id } = getRecipe(ref);
+  requireDatabase().prepare('DELETE FROM playlist_recipes WHERE id=?').run(recipe_id);
+  return { deleted: true, recipe_id };
 }

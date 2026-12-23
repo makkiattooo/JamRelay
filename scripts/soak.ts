@@ -38,11 +38,14 @@ await new Promise((resolve) => server.once('listening', resolve));
 const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/mcp`;
 
 const calls: Array<[string, Record<string, unknown>]> = [
-  ['get_playlist_tracks', { playlist_id: playlist }],
-  ['get_playlist_stats', { playlist_id: playlist }],
-  ['smart_shuffle_playlist', { playlist_id: playlist, dry_run: true }],
-  ['add_tracks_to_playlist', { playlist_id: playlist, track_ids: [uriOf(1)] }],
-  ['remove_tracks_from_playlist', { playlist_id: playlist, track_ids: [uriOf(1)] }],
+  ['get_playlist', { playlist_id: playlist }],
+  ['analyze_playlist', { playlist_id: playlist, sections: ['duplicates', 'spacing', 'taste'] }],
+  [
+    'plan_playlist_edit',
+    { playlist_id: playlist, operations: [{ op: 'shuffle' }, { op: 'space', artist_gap: 2 }] },
+  ],
+  ['add_tracks_to_playlist', { playlist_id: playlist, tracks: [uriOf(1)] }],
+  ['smart_next', { from: { type: 'playlist', ids: [playlist] } }],
   ['get_server_info', {}],
 ];
 const call = async (index: number) => {
@@ -61,7 +64,9 @@ const call = async (index: number) => {
       params: { name, arguments: args },
     }),
   });
-  await response.text();
+  const body = await response.text();
+  if (!body.includes('"result"') || body.includes('"isError":true'))
+    throw new Error(`${name}: ${body.slice(0, 500)}`);
 };
 const heap = () => {
   gc();

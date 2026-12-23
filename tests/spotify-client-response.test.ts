@@ -1,9 +1,6 @@
 import { toolContext } from '../src/mcp/context.js';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { SpotifyClient } from '../src/spotify/client.js';
-import { SpotifyApiError } from '../src/spotify/errors.js';
-import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
-import { registerTools } from '../src/mcp/tools.js';
 
 const auth = { accessToken: vi.fn(async () => 'access-token') };
 const client = () => new SpotifyClient(auth as any);
@@ -91,40 +88,6 @@ describe('SpotifyClient successful response parsing', () => {
       message: 'Forbidden',
     });
   });
-  it('returns a successful null MCP result for pause with 200 empty body', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('', { status: 200 })),
-    );
-    const handler = createMcpHandler(
-      () => {
-        const s = new McpServer({ name: 'test', version: '1' });
-        registerTools(s, client());
-        return s;
-      },
-      { legacy: 'stateless' },
-    );
-    const r = await handler.fetch(
-      new Request('http://localhost/mcp', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          accept: 'application/json, text/event-stream',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'tools/call',
-          params: { name: 'pause', arguments: {} },
-        }),
-      }),
-    );
-    const raw = await r.text();
-    const data = raw.split('\n').find((x) => x.startsWith('data:'));
-    const body: any = JSON.parse((data ?? raw).replace(/^data:\s*/, '').trim());
-    expect(body.result.isError).not.toBe(true);
-    expect(body.result.content[0].text).toBe('null');
-  });
 });
 
 it('does not retry a provider write after its live MCP grant is revoked during token refresh', async () => {
@@ -148,7 +111,7 @@ it('does not retry a provider write after its live MCP grant is revoked during t
       requestId: 'retry-revocation',
       signal: new AbortController().signal,
       deadlineAt: Date.now() + 1000,
-      operation: 'pause',
+      operation: 'control_playback',
       mcpAccess: access,
       resolveAccess: async () => (revoked ? undefined : access),
     },

@@ -1,67 +1,60 @@
 import { normalizeText, normalizeTitle } from '../music/normalize.js';
-import type { NormalizedPlaylistTrack } from './types.js';
+import { albumKinds, PACKAGING_KINDS, parseTitle } from '../music/versions.js';
+import type { PlaylistTrack } from './types.js';
 
-const marker = (title: string, re: RegExp) => re.test(title);
-export function normalizePlaylistTrack(
-  item: any,
-  position: number,
-): NormalizedPlaylistTrack | null {
-  const x = item?.item ?? item;
-  const metadata = x?.metadata ?? {};
-  // Local files cannot be written back through the Web API, so they count as unavailable.
-  if (!x || x.is_local || (x.type && x.type !== 'track') || (!x.uri && !metadata.providerUri))
-    return null;
-  const title = String(x.name ?? ''),
-    artists = Array.isArray(x.artists) ? x.artists : [],
-    album = x.album ?? {};
-  const n = normalizeTitle(title);
+export const recordingKey = (title: string, artist: string, album = '') => {
+  const kinds = [...new Set([...parseTitle(title).kinds, ...albumKinds(album)])]
+    .filter((kind) => !PACKAGING_KINDS.has(kind))
+    .sort();
+  return [normalizeText(artist), normalizeTitle(title), ...kinds].join('|');
+};
+
+const time = (value: unknown) => {
+  const parsed = typeof value === 'number' ? value : Date.parse(String(value ?? ''));
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+/** Accepts a catalog track or a playlist item wrapping one, from any provider adapter. */
+export function toPlaylistTrack(value: any, position: number | null = null): PlaylistTrack {
+  const x = value?.item ?? value?.track ?? (value && 'addedAt' in value ? null : value) ?? {};
+  const metadata = x.metadata ?? {};
+  const given: string | null = x.uri ?? metadata.providerUri ?? null;
+  // What the provider takes back when the track is written: a Spotify URI, elsewhere the ID.
+  const uri = given?.startsWith('spotify:') ? given : x.id ? String(x.id) : given;
+  const title = String(x.name ?? '');
+  const artists = (x.artists ?? []).map((a: any) => ({ id: a.id, name: String(a.name ?? '') }));
+  const artist = artists[0]?.name ?? '';
+  const album = String(x.album?.name ?? '');
+  const type = x.type ?? metadata.mediaType ?? 'track';
+  const writable = Boolean(uri) && !x.is_local && type === 'track';
+  const duration = x.duration_ms ?? metadata.durationMs;
   return {
+    key: writable ? uri! : `fixed:${uri ?? ''}`,
+    uri,
     id: x.id ?? null,
-    uri: x.uri ?? metadata.providerUri ?? null,
-    canonicalTrackId: x.canonicalTrackId ?? metadata.canonicalTrackId ?? null,
-    providerId: x.providerId ?? metadata.providerId ?? null,
-    connectionId: x.connectionId ?? metadata.connectionId ?? null,
     title,
-    normalizedTitle: n,
-    artistIds: artists.map((a: any) => a.id).filter(Boolean),
-    artistNames: artists.map((a: any) => String(a.name ?? '')),
-    primaryArtist: String(artists[0]?.name ?? ''),
-    normalizedArtist: normalizeText(String(artists[0]?.name ?? '')),
-    albumId: album.id ?? null,
-    albumName: String(album.name ?? ''),
-    normalizedAlbum: normalizeText(String(album.name ?? '')),
-    durationMs: Number.isFinite(x.duration_ms)
-      ? x.duration_ms
-      : Number.isFinite(metadata.durationMs)
-        ? metadata.durationMs
-        : null,
-    explicit: Boolean(x.explicit),
-    isrc: x.external_ids?.isrc ?? null,
+    titleKey: normalizeTitle(title),
+    artists,
+    artist,
+    artistKey: normalizeText(artist),
+    album,
+    albumId: x.album?.id ?? null,
+    albumKey: x.album?.id ?? normalizeText(album),
+    albumType: x.album?.type ?? null,
+    releaseDate: x.album?.release_date ?? null,
+    durationMs: Number.isFinite(duration) ? duration : null,
+    explicit: x.explicit ?? metadata.explicit ?? null,
+    isrc: x.external_ids?.isrc ?? metadata.isrc ?? null,
+    addedAt: time(value?.addedAt ?? value?.added_at),
+    kinds: [...new Set([...parseTitle(title).kinds, ...albumKinds(album)])],
+    recordingKey: recordingKey(title, artist, album),
+    writable,
     position,
-    originalIndex: position,
-    version: {
-      remaster: marker(title, /remaster/i),
-      live: marker(title, /\blive\b/i),
-      remix: marker(title, /\bremix/i),
-      radioEdit: marker(title, /radio\s*edit/i),
-      acoustic: marker(title, /acoustic/i),
-      instrumental: marker(title, /instrumental/i),
-      spedUp: marker(title, /sped\s*up/i),
-      slowed: marker(title, /slowed/i),
-    },
   };
 }
-export function normalizePlaylistItems(items: any[]): {
-  tracks: NormalizedPlaylistTrack[];
-  unavailable: number;
-} {
-  const tracks: NormalizedPlaylistTrack[] = [];
-  let unavailable = 0;
-  items.forEach((item, i) => {
-    const t = normalizePlaylistTrack(item, i);
-    if (t) tracks.push(t);
-    else unavailable++;
-  });
-  return { tracks, unavailable };
-}
-export const fingerprint = (uris: Array<string | null>) => uris.map((x) => x ?? 'null').join('\n');
+
+export const toPlaylistTracks = (items: unknown[]) =>
+  items.map((item, index) => toPlaylistTrack(item, index));
+
+export const totalMs = (tracks: PlaylistTrack[]) =>
+  tracks.reduce((sum, track) => sum + (track.durationMs ?? 0), 0);

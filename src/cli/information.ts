@@ -1,12 +1,10 @@
 import semver from 'semver';
 import { translator, currentLanguage, knownMessage } from './i18n/index.js';
-import { APP_VERSION } from '../version.js';
 import { updateSummary, changelog, installationInfo } from './releases.js';
 import { notices } from './notices.js';
 import { changeState, readState, cliPaths, cacheTtl } from './state.js';
 import { plainText } from './metadata.js';
 
-export const informationCommands = ['info', 'update', 'changelog', 'notices', 'notifications'];
 const usage =
   'Usage: jamrelay info [--json] | update [check [--refresh|--offline] [--json] | channel [stable|beta|nightly]] | changelog [--latest|--version X] [--json] | notices [--all] [--refresh|--offline] [--json] | notices read/dismiss ID | notifications status/enable/disable';
 function ensure(condition: boolean): asserts condition {

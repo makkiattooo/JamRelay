@@ -17,7 +17,6 @@ import {
 } from './tui.js';
 import { effectiveBaseUrl, localBaseUrl } from '../config.js';
 import {
-  installationPaths,
   loadInstallation,
   readSettings,
   saveSettings,
@@ -247,42 +246,6 @@ const clientInstructions: Record<Language, Partial<Record<Client, string>>> = {
 };
 
 export const guidedTranslations = { requirements, clientInstructions };
-
-const clientLabels: Record<
-  Language,
-  { endpoint: string; transport: string; verified: string; pending: string }
-> = {
-  en: {
-    endpoint: 'MCP URL',
-    transport: 'Transport: Streamable HTTP',
-    verified: 'GET /health succeeded',
-    pending: 'not verified',
-  },
-  pl: {
-    endpoint: 'Adres MCP',
-    transport: 'Transport: Streamable HTTP',
-    verified: 'GET /health: serwer odpowiada',
-    pending: 'niezweryfikowane',
-  },
-  de: {
-    endpoint: 'MCP-URL',
-    transport: 'Transport: Streamable HTTP',
-    verified: 'GET /health erfolgreich',
-    pending: 'nicht überprüft',
-  },
-  fr: {
-    endpoint: 'URL MCP',
-    transport: 'Transport : Streamable HTTP',
-    verified: 'GET /health a réussi',
-    pending: 'non vérifié',
-  },
-  es: {
-    endpoint: 'URL MCP',
-    transport: 'Transporte: Streamable HTTP',
-    verified: 'GET /health respondió correctamente',
-    pending: 'sin verificar',
-  },
-};
 
 const copy: Record<Language, Record<string, string>> = {
   en: {
@@ -807,7 +770,7 @@ export async function connectProvider(provider: Provider) {
   for (const [key, value] of Object.entries(process.env))
     if (
       value !== undefined &&
-      /^(SPOTIFY_|SOUNDCLOUD_|APPLE_MUSIC_|YOUTUBE_|TOKEN_ENCRYPTION_KEY$|PROVIDER_CREDENTIAL_STORE_PATH$|MCP_|JAMRELAY_(DATA_DIR|DB_PATH|TOOLSET|INSTALL_MODE)$|HOST$|PORT$|PUBLIC_BASE_URL$|TRUST_PROXY$|LOG_LEVEL$)/.test(
+      /^(SPOTIFY_|SOUNDCLOUD_|APPLE_MUSIC_|YOUTUBE_|TOKEN_ENCRYPTION_KEY$|PROVIDER_CREDENTIAL_STORE_PATH$|MCP_|JAMRELAY_(DATA_DIR|DB_PATH|TOOLSET|INSTALL_MODE|SYNC_MINUTES)$|HOST$|PORT$|PUBLIC_BASE_URL$|TRUST_PROXY$|LOG_LEVEL$)/.test(
         key,
       )
     )
@@ -1799,10 +1762,6 @@ export async function onboard() {
     }
   }
 }
-export async function initialOnboarding() {
-  return onboard();
-}
-
 export async function guidedConnect(kind: 'provider' | 'client', name: string, verify = false) {
   if (kind === 'provider') {
     if (!Object.hasOwn(providerRows, name) || !ENABLED_PROVIDERS.has(name))

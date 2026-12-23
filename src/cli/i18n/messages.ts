@@ -1428,6 +1428,41 @@ const rows = [
     'ID del proceso',
   ],
   ['Beta', 'Beta', 'Beta', 'Bêta', 'Beta'],
+  [
+    'Recorded plays',
+    'Zapisane odtworzenia',
+    'Aufgezeichnete Wiedergaben',
+    'Écoutes enregistrées',
+    'Reproducciones registradas',
+  ],
+  [
+    'The port is used by another program, not by JamRelay.',
+    'Port zajmuje inny program, a nie JamRelay.',
+    'Der Port wird von einem anderen Programm verwendet, nicht von JamRelay.',
+    'Le port est utilisé par un autre programme, pas par JamRelay.',
+    'El puerto lo usa otro programa, no JamRelay.',
+  ],
+  [
+    'Another version of JamRelay is running; restart it to use this one.',
+    'Działa inna wersja JamRelay; uruchom go ponownie, aby użyć tej.',
+    'Eine andere Version von JamRelay läuft; starte sie neu, um diese zu verwenden.',
+    'Une autre version de JamRelay est en cours d’exécution ; redémarrez-la pour utiliser celle-ci.',
+    'Se está ejecutando otra versión de JamRelay; reiníciala para usar esta.',
+  ],
+  [
+    'JamRelay is running but reports a problem; see its log.',
+    'JamRelay działa, ale zgłasza problem; sprawdź jego log.',
+    'JamRelay läuft, meldet aber ein Problem; siehe Log.',
+    'JamRelay fonctionne mais signale un problème ; consultez son journal.',
+    'JamRelay está en ejecución pero informa de un problema; revisa su registro.',
+  ],
+  [
+    'The listening history cannot be updated; see jamrelay status.',
+    'Nie można zaktualizować historii słuchania; sprawdź jamrelay status.',
+    'Der Hörverlauf kann nicht aktualisiert werden; siehe jamrelay status.',
+    'L’historique d’écoute ne peut pas être mis à jour ; voir jamrelay status.',
+    'No se puede actualizar el historial de escucha; consulta jamrelay status.',
+  ],
 ] as const satisfies readonly (readonly [string, string, string, string, string])[];
 type Key = (typeof rows)[number][0];
 export const messages = Object.fromEntries(

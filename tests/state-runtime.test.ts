@@ -6,8 +6,6 @@ import { closeDatabase, initializeDatabase } from '../src/db/database.js';
 import { SpotifyClient } from '../src/spotify/client.js';
 import { TrackResolver } from '../src/spotify/resolver.js';
 import { recordRateLimit, upsertTrackAndAlias } from '../src/db/state.js';
-import { createJob, getJob, updateJobItem } from '../src/db/jobs.js';
-import { registerAdvanced } from '../src/mcp/helpers.js';
 
 let root: string | undefined;
 afterEach(async () => {
@@ -78,7 +76,10 @@ describe('persistent Spotify runtime state', () => {
         const data =
           id === 'wrong'
             ? canonical(id, 'Other Song')
-            : canonical(id, 'Fallback Song', id === 'v1' ? 'Album One' : 'Album Two');
+            : {
+                ...canonical(id, 'Fallback Song', id === 'v1' ? 'Album One' : 'Album Two'),
+                duration_ms: id === 'v1' ? 200_000 : 260_000,
+              };
         return new Response(JSON.stringify(data), { status: 200 });
       }),
     );
@@ -149,6 +150,49 @@ describe('persistent Spotify runtime state', () => {
       initializeDatabase().prepare('SELECT COUNT(*) as count FROM track_aliases').get(),
     ).toEqual({ count: 2 });
   });
+  it('shares one limit between requests of the same kind', async () => {
+    await setup();
+    const paths: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        paths.push(url);
+        return new Response(
+          JSON.stringify({ error: { reason: 'QUOTA_EXCEEDED', message: 'quota' } }),
+          { status: 429, headers: { 'retry-after': '60000' } },
+        );
+      }),
+    );
+    const client = new SpotifyClient(auth);
+    const albums = (id: string) => client.request(`/artists/${id.repeat(22)}/albums?limit=10`);
+    for (const id of ['a', 'b'])
+      await expect(albums(id)).rejects.toMatchObject({
+        code: 'QUOTA_EXCEEDED',
+        scope: '/artists/:id/albums',
+      });
+    expect(paths).toHaveLength(1);
+  });
+  it('lets one short pause hold back the other requests of its kind', async () => {
+    await setup();
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        ++calls === 1
+          ? new Response('{}', { status: 429, headers: { 'retry-after': '1' } })
+          : new Response('{}', { status: 200 }),
+      ),
+    );
+    const client = new SpotifyClient(auth);
+    const first = client.request('/albums/one');
+    await vi.waitFor(() => expect(calls).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const second = client.request('/albums/one');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(calls).toBe(1);
+    await Promise.all([first, second]);
+    expect(calls).toBe(3);
+  });
   it('aggregates 429 errors and blocks search before the next HTTP request', async () => {
     await setup();
     let calls = 0;
@@ -164,12 +208,12 @@ describe('persistent Spotify runtime state', () => {
     );
     const client = new SpotifyClient(auth);
     await expect(client.request('/search?q=one')).rejects.toMatchObject({
-      code: 'RATE_LIMIT_EXCEEDED',
+      code: 'QUOTA_EXCEEDED',
     });
     closeDatabase();
     initializeDatabase({ dataDir: root!, migrationsDir: join(process.cwd(), 'db/migrations') });
     await expect(client.request('/search?q=two')).rejects.toMatchObject({
-      code: 'RATE_LIMIT_EXCEEDED',
+      code: 'QUOTA_EXCEEDED',
       scope: 'search',
     });
     expect(calls).toBe(1);
@@ -295,49 +339,5 @@ describe('persistent Spotify runtime state', () => {
         { id: 'new', uri: 'spotify:track:new', name: 'Conflict Song', artist: 'Conflict Artist' },
       ),
     ).toThrow('resolver_alias_conflict');
-  });
-
-  it('persists deferred dry-run completion without Spotify mutation', async () => {
-    await setup();
-    const jobId = createJob(
-      'bulk_add_tracks',
-      { phase: 'ready_to_commit', dry_run: true, strict: true, playlist_id: 'playlist' },
-      [
-        {
-          title: 'Song',
-          artist: 'Artist',
-          resolution: { status: 'matched', uri: 'spotify:track:song' },
-        },
-      ],
-    );
-    updateJobItem(getJob(jobId, 0, 1).items[0].id, 'completed', {
-      resolution: { status: 'matched', uri: 'spotify:track:song' },
-    });
-    const callbacks = new Map<string, (args: any) => Promise<any>>();
-    registerAdvanced(
-      {
-        registerTool(name: string, _config: unknown, callback: (args: any) => Promise<any>) {
-          callbacks.set(name, callback);
-        },
-      },
-      {
-        request: async () => ({ items: [] }),
-        json: async () => {
-          throw new Error('mutation');
-        },
-      } as any,
-      true,
-    );
-    const result = await callbacks.get('commit_job')!({ job_id: jobId });
-    expect(result.structuredContent).toMatchObject({
-      job_id: jobId,
-      job_status: 'completed',
-      phase: 'completed',
-      dry_run: true,
-    });
-    expect(getJob(jobId, 0, 1)).toMatchObject({
-      status: 'completed',
-      payload: { phase: 'completed', dry_run: true },
-    });
   });
 });

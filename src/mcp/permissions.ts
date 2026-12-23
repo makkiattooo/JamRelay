@@ -1,5 +1,6 @@
 import { toolContext, intersectAccess, type McpAccess } from './context.js';
 import { getToolSecurityMetadata } from './tool-manifest.js';
+import { allowlistCovers } from './legacy-tools.js';
 
 export const MCP_PERMISSIONS = [
   'catalog.read',
@@ -27,10 +28,7 @@ export class McpPermissionEngine {
     return Boolean(
       metadata &&
       access.permissions?.includes(metadata.permission) &&
-      (!metadata.destructive ||
-        metadata.permission === 'library.write' ||
-        access.permissions?.includes('playlist.destructive')) &&
-      (!access.tools || access.tools.includes(tool)),
+      (!access.tools || allowlistCovers(access.tools, tool)),
     );
   }
   static assert(access: McpAccess, tool: string, connections: string[] = []) {
@@ -47,7 +45,10 @@ export class McpPermissionEngine {
     if (!access) throw new Error('CLIENT_REVOKED');
     return intersectAccess(context.mcpAccess, access);
   }
-  /** Removing or reordering existing content, whatever the tool is called. */
+  /**
+   * Removing or reordering existing content, whatever the tool is called. Checked when the
+   * writer knows what would be lost, so plans that only create or append stay possible.
+   */
   static async enforceDestructive() {
     const access = await this.enforce();
     if (access && !access.permissions?.includes('playlist.destructive'))

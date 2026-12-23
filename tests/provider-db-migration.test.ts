@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { closeDatabase, getDatabase, initializeDatabase } from '../src/db/database.js';
+import { closeDatabase, initializeDatabase } from '../src/db/database.js';
 import {
   getTrackProviderMappings,
   listProviderConnections,

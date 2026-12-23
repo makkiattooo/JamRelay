@@ -44,7 +44,10 @@ export function createJob(type: string, payload: unknown, items: unknown[], maxA
         connectionId,
         access?.clientId ?? null,
         access
-          ? JSON.stringify({ ...access, tool: toolContext.get()?.operation ?? 'create_bulk_job' })
+          ? JSON.stringify({
+              ...access,
+              tool: toolContext.get()?.operation ?? 'add_tracks_to_playlist',
+            })
           : null,
       );
     const id = Number(job.lastInsertRowid);
@@ -257,6 +260,18 @@ export function finishJobCommit(id: number, result: unknown, uncertain = false) 
         Date.now(),
         id,
       ),
+  );
+}
+/** An interrupted write was finished through its plan. */
+export function completeRecoveredJob(id: number, result: unknown) {
+  durableWrite((db) =>
+    db
+      .prepare(
+        `UPDATE jobs SET status='completed',commit_state='completed',manual_review=0,result_json=?,
+         last_error_code=NULL,payload_json=json_set(payload_json,'$.phase','completed','$.manual_review',json('false')),
+         completed_at=?,updated_at=? WHERE id=? AND commit_state='uncertain'`,
+      )
+      .run(JSON.stringify(result), Date.now(), Date.now(), id),
   );
 }
 export function isJobCancelled(id: number) {

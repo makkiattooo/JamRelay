@@ -98,6 +98,8 @@ const schema = z.object({
   HOST: z.string().default('0.0.0.0'),
   PUBLIC_BASE_URL: z.string().url(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  /** Minutes between background reads of plays and library; 0 turns them off. */
+  JAMRELAY_SYNC_MINUTES: z.coerce.number().int().min(0).max(1440).default(20),
   JAMRELAY_TOOLSET: z
     .enum([
       'essential',

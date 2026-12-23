@@ -16,7 +16,6 @@ import {
 import {
   beginTuiSession,
   menuPanel,
-  promptText,
   selectOption,
   setTuiContext,
   showPanel,
@@ -470,7 +469,7 @@ async function dispatchCli(args: string[]) {
           if (!configurationWatcher.isRestarting())
             await waitForEnter(t('Press Enter to return to the terminal'));
         } else {
-          const server = await (await import('./index.js')).startServer();
+          await (await import('./index.js')).startServer();
           watchConfigurationRequests(paths.config);
         }
       } catch (error) {

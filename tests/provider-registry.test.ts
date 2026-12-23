@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ProviderApiError,
-  ProviderRegistry,
-  ProviderSelectionError,
-} from '../src/providers/index.js';
-import type { ProviderConnection } from '../src/providers/index.js';
+import { ProviderApiError, ProviderSelectionError } from '../src/providers/errors.js';
+import { ProviderRegistry } from '../src/providers/registry.js';
+import type { ProviderConnection } from '../src/providers/types.js';
 
 const fake = (
   connectionId: string,

@@ -1,5 +1,6 @@
 import type { ProviderHttpClient } from '../providers/http-client.js';
-import { normalizeText, resolveCandidates } from '../music/normalize.js';
+import { matchCandidates, type MatchQuery } from '../catalog/matching.js';
+import { normalizeText } from '../music/normalize.js';
 import type { TrackCandidate } from './normalize.js';
 import { parseSpotifyIdentifier } from './identifiers.js';
 import {
@@ -24,6 +25,8 @@ export type Resolution = {
   uri?: string;
   id?: string;
   match?: unknown;
+  /** Best alternatives first, with score and reasons. */
+  candidates?: unknown[];
   confidence?: number;
   errorId?: number;
   provider?: string;
@@ -34,8 +37,14 @@ const compact = (x: any): TrackCandidate => ({
   uri: x.uri ?? `spotify:track:${x.id}`,
   name: x.name,
   artists: x.artists ?? [],
-  album: x.album,
+  album: x.album && {
+    id: x.album.id,
+    name: x.album.name,
+    release_date: x.album.release_date,
+    type: x.album.album_type ?? x.album.type,
+  },
   duration_ms: x.duration_ms,
+  metadata: { durationMs: x.duration_ms, isrc: x.external_ids?.isrc },
 });
 
 export class TrackResolver {
@@ -86,10 +95,15 @@ export class TrackResolver {
       return undefined;
     }
   }
-  async resolve(input: TrackQuery): Promise<Resolution> {
+  /** `fresh` skips the remembered answer. Extra evidence such as an ISRC always searches anew. */
+  async resolve(
+    input: TrackQuery & Omit<MatchQuery, 'artist'>,
+    options: { fresh?: boolean } = {},
+  ): Promise<Resolution> {
+    const plain = !input.isrc && !input.durationMs && !input.version;
     const started = Date.now(),
       query = this.normalized(input),
-      cached = findCachedTrack(query);
+      cached = plain && !options.fresh ? findCachedTrack(query) : null;
     if (cached) {
       recordResolverAttempt(
         query,
@@ -114,23 +128,34 @@ export class TrackResolver {
       ? this.external(query, input, started)
       : this.search(query, input, started);
   }
-  private async search(query: TrackQuery, input: TrackQuery, started: number): Promise<Resolution> {
+  private async search(
+    query: TrackQuery,
+    input: TrackQuery & Omit<MatchQuery, 'artist'>,
+    started: number,
+  ): Promise<Resolution> {
     try {
-      const response = await this.client.request<any>(
-        '/search?' +
-          new URLSearchParams({ q: input.title + ' ' + input.artist, type: 'track', limit: '10' }),
+      const find = async (q: string) =>
+        (
+          await this.client.request<any>(
+            '/search?' + new URLSearchParams({ q, type: 'track', limit: '10' }),
+          )
+        )?.tracks?.items?.map(compact) ?? [];
+      let result = matchCandidates<TrackCandidate>(
+        await find(input.isrc ? `isrc:${input.isrc}` : `${input.title} ${input.artist}`),
+        input,
       );
-      const result = resolveCandidates<TrackCandidate>(
-        (response?.tracks?.items ?? []).map(compact),
-        input.title,
-        input.artist,
-        input.album,
-        input.year,
-      );
+      // Free text can bury short titles; a search by field finds them.
+      if (result.status === 'unmatched') {
+        const again = matchCandidates<TrackCandidate>(
+          await find(`track:${input.title} artist:${input.artist}`),
+          input,
+        );
+        if (again.status !== 'unmatched') result = again;
+      }
       const status = result.status as 'matched' | 'ambiguous' | 'unmatched',
         confidence = result.match?.score;
       const trackId =
-        status === 'matched' && result.match
+        status === 'matched' && result.match && !input.version
           ? this.persist(query, result.match as TrackCandidate, 'spotify_search', confidence)
           : undefined;
       recordResolverAttempt(
@@ -146,6 +171,7 @@ export class TrackResolver {
         status,
         source: 'spotify_search',
         match: result.match,
+        candidates: result.candidates.slice(0, 5),
         confidence,
         ...(status === 'matched' && result.match
           ? { id: result.match.id, uri: result.match.uri }
@@ -184,26 +210,14 @@ export class TrackResolver {
         const raw = await this.client.request<any>('/tracks/' + encodeURIComponent(id));
         if (!raw) continue;
         const canonical = compact(raw),
-          check = resolveCandidates<TrackCandidate>(
-            [canonical],
-            input.title,
-            input.artist,
-            input.album,
-            input.year,
-          );
+          check = matchCandidates<TrackCandidate>([canonical], input);
         if (check.status === 'matched' && check.match)
           verified.push({ ...canonical, score: check.match.score } as any);
       } catch (error) {
         if ((error as any).status === 429 && (error as any).scope !== 'search') throw error;
       }
     }
-    const result = resolveCandidates<TrackCandidate>(
-        verified,
-        input.title,
-        input.artist,
-        input.album,
-        input.year,
-      ),
+    const result = matchCandidates<TrackCandidate>(verified, input),
       confidence = result.match?.score;
     if (result.status === 'matched' && result.match) {
       const trackId = this.persist(
@@ -258,12 +272,7 @@ export class TrackResolver {
       parsed = parseSpotifyIdentifier(input.track_id, 'track'),
       raw = await this.client.request<any>('/tracks/' + encodeURIComponent(parsed.id)),
       canonical = compact(raw),
-      result = resolveCandidates<TrackCandidate>(
-        [canonical],
-        input.title,
-        input.artist,
-        input.album,
-      );
+      result = matchCandidates<TrackCandidate>([canonical], input);
     if (result.status !== 'matched' || !result.match) {
       recordResolverAttempt(
         query,
@@ -299,7 +308,10 @@ export class TrackResolver {
   getLastBatchMetrics() {
     return { ...this.lastBatchMetrics };
   }
-  async resolveMany(inputs: TrackQuery[], options: { concurrency?: number } = {}) {
+  async resolveMany(
+    inputs: Array<TrackQuery & Omit<MatchQuery, 'artist'>>,
+    options: { concurrency?: number; fresh?: boolean } = {},
+  ) {
     const started = Date.now();
     const concurrency = Math.max(
       1,
@@ -313,10 +325,10 @@ export class TrackResolver {
         const index = cursor++;
         if (index >= inputs.length) return;
         const input = inputs[index];
-        const key = trackKey(this.normalized(input));
+        const key = `${trackKey(this.normalized(input))}|${input.isrc ?? ''}|${input.version ?? ''}|${input.durationMs ?? ''}`;
         let value = pending.get(key);
         if (!value) {
-          value = this.resolve(input);
+          value = this.resolve(input, options);
           pending.set(key, value);
         }
         results[index] = await value;

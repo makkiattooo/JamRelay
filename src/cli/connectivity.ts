@@ -2146,11 +2146,6 @@ export async function showConnectivityStatus(json = false) {
   return 1;
 }
 
-export function isConnectivityConfigured() {
-  const state = readState().connectivity;
-  return state.status === 'verified' || state.status === 'local';
-}
-
 export async function configureConnectivity(options: { initialSetup?: boolean } = {}) {
   if (!stdin.isTTY || !stdout.isTTY) throw new Error(t('noTty'));
   loadInstallation();

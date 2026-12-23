@@ -13,18 +13,11 @@ import {
   recordRateLimit,
   indexCanonicalTrack,
 } from '../db/state.js';
-const knownNoContentMutations = new Set([
-  'PUT /me/player/play',
-  'PUT /me/player/pause',
-  'PUT /me/player/seek',
-  'PUT /me/player/volume',
-  'PUT /me/player',
-  'POST /me/player/next',
-  'POST /me/player/previous',
-]);
-function isKnownNoContentMutation(method: string, path: string) {
-  return knownNoContentMutations.has(method + ' ' + path.split('?')[0]);
-}
+/** These answer with an empty or non-JSON body on success. */
+const isKnownNoContentMutation = (method: string, path: string) =>
+  method !== 'GET' && /^\/(me\/(player|library)|playlists\/[^/?]+(\/images)?(\?|$))/.test(path);
+/** A short pause is waited out; anything longer is reported to the caller. */
+const SHORT_WAIT_SECONDS = 5;
 function warmCanonicalTracks(value: unknown, seen = new Set<unknown>(), budget = { n: 0 }): void {
   if (!value || typeof value !== 'object' || seen.has(value) || budget.n >= 500) return;
   seen.add(value);
@@ -49,6 +42,8 @@ function warmCanonicalTracks(value: unknown, seen = new Set<unknown>(), budget =
 export class SpotifyClient {
   private apiCallTotal = 0;
   private apiCallsByEndpoint = new Map<string, number>();
+  /** One refused request holds back the others of its kind, instead of each finding out alone. */
+  private pausedUntil = new Map<string, number>();
   constructor(
     private auth: SpotifyAuth,
     private market = 'PL',
@@ -113,20 +108,26 @@ export class SpotifyClient {
     let forceRefresh = false;
     const method = (init.method ?? 'GET').toUpperCase();
     const endpoint = path.split('?')[0] || '/';
-    const scope = endpoint === '/search' ? 'search' : endpoint;
+    // Spotify counts per kind of request, not per album or artist.
+    const scope =
+      endpoint === '/search' ? 'search' : endpoint.replace(/\/[A-Za-z0-9]{22}(?=\/|$)/g, '/:id');
     const blocked = getRateLimit('spotify', scope);
     if (blocked && blocked.blockedUntil !== null) {
       const remaining = Math.max(1, Math.ceil((blocked.blockedUntil - Date.now()) / 1000));
       throw new SpotifyApiError(
         429,
-        'RATE_LIMIT_EXCEEDED',
-        `Spotify ${scope} is rate limited until ${new Date(blocked.blockedUntil).toISOString()}.`,
+        blocked.reason === 'QUOTA_EXCEEDED' ? 'QUOTA_EXCEEDED' : 'RATE_LIMIT_EXCEEDED',
+        `Spotify refuses ${scope} requests until ${new Date(blocked.blockedUntil).toISOString()}.`,
         remaining,
         false,
         scope,
       );
     }
     for (;;) {
+      const pause = (this.pausedUntil.get(scope) ?? 0) - Date.now();
+      if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
+      const limited = getRateLimit('spotify', scope);
+      if (limited?.blockedUntil) return this.request<T>(path, init, retry);
       const token = await this.auth.accessToken(forceRefresh);
       forceRefresh = false;
       if (!token)
@@ -261,13 +262,30 @@ export class SpotifyClient {
         operation: toolContext.get()?.operation,
       });
       if (apiError) error.apiErrorId = apiError.id;
+      const remainingMs = (toolContext.get()?.deadlineAt ?? Number.POSITIVE_INFINITY) - Date.now();
+      // The app's quota is used up: waiting a few seconds or retrying cannot help.
+      const quota = error.code === 'QUOTA_EXCEEDED';
+      if (
+        response.status === 429 &&
+        !quota &&
+        method === 'GET' &&
+        retry &&
+        retryCount < 2 &&
+        retryAfter !== undefined &&
+        retryAfter <= SHORT_WAIT_SECONDS &&
+        retryAfter * 1000 + 1000 < remainingMs
+      ) {
+        retryCount++;
+        this.pausedUntil.set(scope, Date.now() + retryAfter * 1000 + Math.random() * 250);
+        continue;
+      }
       if (response.status === 429) {
-        const seconds = Math.ceil(retryAfter ?? 60);
+        const seconds = Math.ceil(retryAfter ?? (quota ? 3600 : 60));
         recordRateLimit('spotify', scope, seconds, error.code);
         const rateError = new SpotifyApiError(
           429,
-          'RATE_LIMIT_EXCEEDED',
-          error.message,
+          quota ? 'QUOTA_EXCEEDED' : 'RATE_LIMIT_EXCEEDED',
+          `Spotify refuses ${scope} requests until ${new Date(Date.now() + seconds * 1000).toISOString()}${quota ? ': the daily quota of this app is used up' : ''}.`,
           seconds,
           false,
           scope,
@@ -279,10 +297,7 @@ export class SpotifyClient {
       if (retry && safe && retryCount < 2 && [502, 503, 504].includes(response.status)) {
         retryCount++;
         const delay = error.retryAfter ?? Math.pow(2, retryCount - 1);
-        const remaining = toolContext.get()?.deadlineAt
-          ? toolContext.get()!.deadlineAt - Date.now()
-          : Number.POSITIVE_INFINITY;
-        if (delay * 1000 >= remaining) throw error;
+        if (delay * 1000 >= remainingMs) throw error;
         this.logger?.warn(
           {
             event: 'spotify_retry',

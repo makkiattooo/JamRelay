@@ -1,59 +1,32 @@
-export type NormalizedPlaylistTrack = {
-  id: string | null;
-  canonicalTrackId?: number | null;
-  providerId?: string | null;
-  connectionId?: string | null;
-  uri: string | null;
-  title: string;
-  normalizedTitle: string;
-  artistIds: string[];
-  artistNames: string[];
-  primaryArtist: string;
-  normalizedArtist: string;
-  albumId: string | null;
-  albumName: string;
-  normalizedAlbum: string;
-  durationMs: number | null;
-  explicit: boolean;
-  isrc: string | null;
-  position: number;
-  originalIndex: number;
-  version: {
-    remaster: boolean;
-    live: boolean;
-    remix: boolean;
-    radioEdit: boolean;
-    acoustic: boolean;
-    instrumental: boolean;
-    spedUp: boolean;
-    slowed: boolean;
-  };
-};
+import type { VersionKind } from '../music/versions.js';
 
-export type DuplicateGroup = {
+/** One playlist entry. Every rule, ranking and write works on this shape. */
+export type PlaylistTrack = {
+  /** Identifies the entry for writing: its URI, or a placeholder for entries that cannot be re-added. */
   key: string;
-  kept: NormalizedPlaylistTrack;
-  removable: NormalizedPlaylistTrack[];
-  confidence: 'exact' | 'high' | 'review';
-  reason: string;
-  evidence: string[];
-};
-
-export type OperationPlan = {
-  id: string;
-  playlistId: string;
-  createdAt: number;
-  operation: string;
-  originalTrackCount: number;
-  expectedTrackCount: number;
-  additions: Array<{ uri: string; position?: number }>;
-  removals: Array<{ uri: string; position: number; reason?: string }>;
-  moves: Array<{ from: number; to: number; uri: string }>;
-  replacements: Array<{ from: string; to: string; reason: string }>;
-  warnings: string[];
-  metrics: Record<string, unknown>;
-  estimatedApiCalls: number;
-  destructive: boolean;
-  beforeFingerprint: string;
-  expectedAfterFingerprint: string;
+  uri: string | null;
+  id: string | null;
+  title: string;
+  titleKey: string;
+  artists: Array<{ id?: string; name: string }>;
+  /** First credited artist. Per-artist rules count this one. */
+  artist: string;
+  artistKey: string;
+  album: string;
+  albumId: string | null;
+  albumKey: string;
+  albumType: string | null;
+  releaseDate: string | null;
+  durationMs: number | null;
+  explicit: boolean | null;
+  isrc: string | null;
+  addedAt: number | null;
+  /** Live, remix, remaster and similar, read from the title and album. */
+  kinds: VersionKind[];
+  /** Same song by the same artist in the same kind of performance. */
+  recordingKey: string;
+  /** False for local files, episodes and removed tracks: they can be moved but not re-added. */
+  writable: boolean;
+  /** Position in the playlist that was read; null for tracks added by an operation. */
+  position: number | null;
 };

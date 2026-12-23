@@ -95,9 +95,6 @@ export function yesNo(value: string, language: Language): boolean | undefined {
   if ([...negative.en, ...negative[language]].includes(answer)) return false;
   return undefined;
 }
-export const languageMenu = languages
-  .map((language, index) => `${index + 1}. ${languageNames[language]}`)
-  .join('\n');
 export const languagePrompt = 'Język / Language / Sprache / Langue / Idioma (1–5)';
 export function selectLanguage(value: string, fallback: Language): Language | undefined {
   if (!value.trim()) return fallback;

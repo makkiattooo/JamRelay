@@ -1,6 +1,7 @@
 import { selectOption, menuPanel, promptText } from './tui.js';
 import { MCP_PERMISSIONS, type PermissionPolicy } from '../mcp/permissions.js';
 import { hasToolSecurityMetadata } from '../mcp/tool-manifest.js';
+import { LEGACY_TOOLS } from '../mcp/legacy-tools.js';
 
 export async function selectPermissions(
   current: string[],
@@ -44,7 +45,8 @@ export function parseTools(value: string): string[] | undefined {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  if (names.some((name) => !hasToolSecurityMetadata(name))) throw new Error('INVALID_TOOL');
+  if (names.some((name) => !hasToolSecurityMetadata(name) && !(name in LEGACY_TOOLS)))
+    throw new Error('INVALID_TOOL');
   return [...new Set(names)];
 }
 export function parsePolicy(permissions: string, tools?: string): PermissionPolicy {

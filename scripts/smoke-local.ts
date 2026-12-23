@@ -10,6 +10,7 @@ import { createApp, startServer } from '../src/index.js';
 import { closeDatabase, initializeDatabase, isDatabaseInitialized } from '../src/db/database.js';
 import { createJob, getJob, recoverInterruptedJobs, setJobStatus } from '../src/db/jobs.js';
 import { JobRunner } from '../src/db/job-runner.js';
+import { toolContext } from '../src/mcp/context.js';
 import { ProviderRegistry } from '../src/providers/registry.js';
 import { resetLifecycleForTests } from '../src/runtime/lifecycle.js';
 import { runOperator } from '../src/operator.js';
@@ -93,7 +94,7 @@ try {
     APP_VERSION,
   );
   const discovery = await rpc(base, 'tools/list');
-  assert(discovery.tools.some((t: any) => t.name === 'commit_job'));
+  assert(discovery.tools.some((t: any) => t.name === 'manage_operation'));
   console.log(
     `Startup/health/MCP discovery (${discovery.tools.length} tools)/authentication/admin removal: PASS`,
   );
@@ -128,12 +129,20 @@ try {
   await grantStore.updateGrant('api-key', ['fixture-main'], legacyGrant.permissions);
   server = createApp(cfg, { registry }).listen(0, '127.0.0.1');
   base = await listening(server);
-  const created = await rpc(base, 'tools/call', {
-    name: 'create_bulk_job',
-    arguments: { type: 'bulk_add_tracks', payload: {}, items: [{ id: 'fixture-track' }] },
-  });
-  assert.equal(created.isError, undefined);
-  const id = created.structuredContent.job_id;
+  const mcpAccess = (await grantStore.policyFor('api-key'))!;
+  const id = toolContext.run(
+    {
+      requestId: 'smoke',
+      signal: new AbortController().signal,
+      deadlineAt: Date.now() + 5000,
+      operation: 'add_tracks_to_playlist',
+      mcpAccess,
+    },
+    () =>
+      createJob('add_tracks', { provider: 'fixture', connection_id: 'fixture-main' }, [
+        { id: 'fixture-track' },
+      ]),
+  );
   runner = new JobRunner(
     {
       resolve: async () => {
@@ -150,18 +159,17 @@ try {
     await new Promise((r) => setTimeout(r, 10));
   await runner.stop();
   runner = undefined;
-  const status = await rpc(base, 'tools/call', {
-    name: 'get_job_status',
-    arguments: { job_id: id },
-  });
-  assert.equal(status.structuredContent.payload.phase, 'ready_to_commit');
-  await rpc(base, 'tools/call', { name: 'cancel_job', arguments: { job_id: id } });
+  const operation = { operation_id: `job_${id}` };
+  const read = async (name: string, args: object) =>
+    JSON.parse((await rpc(base, 'tools/call', { name, arguments: args })).content[0].text);
+  assert.equal((await read('get_operation', operation)).status, 'needs_decision');
+  await read('manage_operation', { ...operation, action: 'cancel' });
   assert.equal(getJob(id).status, 'cancelled');
   const interrupted = createJob('bulk_add_tracks', { phase: 'resolving' }, []);
   setJobStatus(interrupted, 'running');
   recoverInterruptedJobs();
   assert.equal(getJob(interrupted).status, 'pending');
-  console.log('MCP job creation/status/cancellation and queue recovery: PASS');
+  console.log('MCP job status/cancellation and queue recovery: PASS');
   await new Promise<void>((r) => server!.close(() => r()));
   server = undefined;
   closeDatabase();

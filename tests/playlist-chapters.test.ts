@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { closeDatabase, getDatabase, initializeDatabase } from '../src/db/database.js';
 import { analyzeChapters, PlaylistChapterEngine } from '../src/playlists/chapter-engine.js';
-import { normalizePlaylistItems } from '../src/playlists/normalize.js';
+import { toPlaylistTrack } from '../src/playlists/normalize.js';
 
 const rawTracks = (count = 42) =>
   Array.from({ length: count }, (_, index) => {
@@ -30,7 +30,7 @@ afterEach(async () => {
 
 describe('playlist chapter engine', () => {
   it('creates deterministic contiguous chapters without changing playlist order', () => {
-    const tracks = normalizePlaylistItems(rawTracks()).tracks;
+    const tracks = rawTracks().map((x) => toPlaylistTrack(x));
     const options = { chapterCount: 7, minTracks: 4, maxTracks: 10, style: 'narrative' as const };
     const first = analyzeChapters(tracks, options);
     const second = analyzeChapters(tracks, options);
@@ -51,19 +51,18 @@ describe('playlist chapter engine', () => {
     roots.push(root);
     initializeDatabase({ dataDir: root, migrationsDir: join(process.cwd(), 'db/migrations') });
     let current = rawTracks();
-    const client = { json: async () => ({}) } as any;
-    const engine = new PlaylistChapterEngine(client, async () => ({
-      meta: { snapshot_id: 'snapshot-1' },
-      raw: current,
+    const engine = new PlaylistChapterEngine(async () => ({
+      tracks: current.map((x) => toPlaylistTrack(x)),
+      revision: 'snapshot-1',
     }));
-    const saved = await engine.chapterize('playlist-1', { chapterCount: 6 }, true);
+    const saved = await engine.chapterize('playlist-1', { chapterCount: 6 });
     expect(getDatabase().prepare('SELECT COUNT(*) AS count FROM playlist_chapters').get()).toEqual({
       count: 6,
     });
     expect((await engine.get('playlist-1'))?.stale).toBe(false);
     current = [...current, { ...rawTracks(1)[0], id: 'new-track', uri: 'spotify:track:new' }];
     expect((await engine.get('playlist-1'))?.stale).toBe(true);
-    expect((await engine.get('playlist-1'))?.content_fingerprint).toBe(saved.content_fingerprint);
+    expect((await engine.get('playlist-1'))?.id).toBe(saved.id);
   });
 
   it('starts playback at the chapter offset and records resumable progress', async () => {
@@ -71,25 +70,42 @@ describe('playlist chapter engine', () => {
     roots.push(root);
     initializeDatabase({ dataDir: root, migrationsDir: join(process.cwd(), 'db/migrations') });
     const calls: unknown[] = [];
-    const current = rawTracks();
-    const engine = new PlaylistChapterEngine(
-      { json: async (...args: unknown[]) => (calls.push(args), {}) } as any,
-      async () => ({ meta: { snapshot_id: 'snapshot-1' }, raw: current }),
-    );
-    const set = await engine.chapterize('playlist-1', { chapterCount: 6 }, true);
-    const chapter = set.chapters[2];
-    const result = await engine.play('playlist-1', set.id, chapter.number, 'device-1');
-    expect(result.starts_at_index).toBe(chapter.start_index);
+    const tracks = rawTracks().map((x) => toPlaylistTrack(x));
+    const engine = new PlaylistChapterEngine(async () => ({ tracks, revision: 'snapshot-1' }));
+    const playback = { controlPlayback: async (...args: unknown[]) => calls.push(args) } as any;
+    const set = await engine.chapterize('playlist-1', { chapterCount: 6 });
+    const chapter = set.chapters[2]!;
+    const play = (resume: boolean) =>
+      engine.play(playback, 'playlist-1', chapter.number, { deviceId: 'device-1', resume });
+    expect((await play(false)).started_at_index).toBe(chapter.start_index);
     expect(calls[0]).toEqual([
-      `/me/player/play?device_id=device-1`,
-      { context_uri: 'spotify:playlist:playlist-1', offset: { position: chapter.start_index } },
-      'PUT',
+      'play',
+      {
+        device_id: 'device-1',
+        context_uri: 'spotify:playlist:playlist-1',
+        offset: { position: chapter.start_index },
+      },
     ]);
-    expect(
-      getDatabase().prepare('SELECT status,last_track_index FROM playlist_chapter_progress').get(),
-    ).toEqual({
-      status: 'in_progress',
-      last_track_index: chapter.start_index,
-    });
+    // Seen two tracks later: resume returns there, a plain start does not.
+    await engine.trackProgress('playlist-1', tracks[chapter.start_index + 2]!.uri!);
+    expect((await play(true)).started_at_index).toBe(chapter.start_index + 2);
+    expect((await play(false)).started_at_index).toBe(chapter.start_index);
+  });
+
+  it('makes chapters of the requested length and handles very long playlists', () => {
+    const tracks = rawTracks(200).map((x) => toPlaylistTrack({ ...x, duration_ms: 180_000 }));
+    const lengths = analyzeChapters(tracks, { targetChapterMinutes: 30, style: 'balanced' });
+    expect(lengths.chapters).toHaveLength(20);
+    for (const chapter of lengths.chapters) {
+      expect(chapter.duration_ms).toBeGreaterThan(20 * 60_000);
+      expect(chapter.duration_ms).toBeLessThan(40 * 60_000);
+    }
+    const counted = analyzeChapters(tracks, { chapterCount: 4, style: 'balanced' });
+    for (const { track_count } of counted.chapters)
+      expect(Math.abs(track_count - 50)).toBeLessThan(5);
+    const long = rawTracks(5000).map((x) => toPlaylistTrack(x));
+    const started = performance.now();
+    expect(analyzeChapters(long).chapters.length).toBeGreaterThan(100);
+    expect(performance.now() - started).toBeLessThan(3000);
   });
 });

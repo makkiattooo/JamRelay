@@ -1,5 +1,5 @@
 import { McpPermissionEngine } from '../mcp/permissions.js';
-import { ProviderSelectionError } from './errors.js';
+import { CapabilityUnavailableError, ProviderSelectionError } from './errors.js';
 import type { ProviderRegistry } from './registry.js';
 import type { ProviderConnection } from './types.js';
 import type { PlaylistOperation } from './capabilities.js';
@@ -98,9 +98,25 @@ export class PlaylistGateway {
   create(input: unknown, options: PlaylistWriteTarget = {}) {
     return this.write(options, 'create', (c) => c.playlistWrite!.createPlaylist(input));
   }
-  add(id: string, trackIds: string[], options: PlaylistWriteTarget = {}) {
+  add(id: string, trackIds: string[], options: PlaylistWriteTarget & { position?: number } = {}) {
     invalidatePlaylistStateCache(id);
-    return this.write(options, 'add', (c) => c.playlistWrite!.addTracks(id, trackIds));
+    const { position } = options;
+    return this.write(options, position === undefined ? 'add' : 'positional', (c) =>
+      position === undefined
+        ? c.playlistWrite!.addTracks(id, trackIds)
+        : c.playlistWrite!.addTracks(id, trackIds, { position }),
+    );
+  }
+  setCover(id: string, jpegBase64: string, options: PlaylistWriteTarget = {}) {
+    return this.write(options, 'update', (c) => {
+      if (!c.playlistWrite!.setCover)
+        throw new CapabilityUnavailableError(
+          'playlistWrite',
+          c.summary.provider,
+          c.summary.connectionId,
+        );
+      return c.playlistWrite!.setCover(id, jpegBase64);
+    });
   }
   remove(
     id: string,

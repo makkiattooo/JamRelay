@@ -168,36 +168,6 @@ export function clearRateLimit(provider: string, scope: string, connectionId = '
   }
 }
 
-export function getRateLimitStatus(provider = 'spotify', scope?: string, connectionId = 'default') {
-  const rows = getDatabase()
-    .prepare(
-      `SELECT provider, connection_id connectionId, scope, blocked_until as blockedUntil, retry_after_seconds as retryAfterSeconds, reason, last_status_code as lastStatusCode, updated_at as updatedAt FROM rate_limit_state ${scope ? 'WHERE provider=? AND connection_id=? AND scope=?' : 'WHERE provider=? AND connection_id=?'} ORDER BY scope`,
-    )
-    .all(...(scope ? [provider, connectionId, scope] : [provider, connectionId])) as Array<{
-    provider: string;
-    connectionId: string;
-    scope: string;
-    blockedUntil: number | null;
-    retryAfterSeconds: number | null;
-    reason: string | null;
-    lastStatusCode: number | null;
-    updatedAt: number;
-  }>;
-  return rows.map((row) => ({
-    provider: row.provider,
-    connection_id: row.connectionId,
-    scope: row.scope,
-    blocked: row.blockedUntil !== null && row.blockedUntil > Date.now(),
-    blocked_until: row.blockedUntil,
-    remaining_seconds: row.blockedUntil
-      ? Math.max(0, Math.ceil((row.blockedUntil - Date.now()) / 1000))
-      : 0,
-    reason: row.reason,
-    last_status_code: row.lastStatusCode,
-    updated_at: row.updatedAt,
-  }));
-}
-
 export function getRecentApiErrors(
   limit = 25,
   provider?: string,
@@ -255,36 +225,6 @@ export type TrackProviderMappingRecord = {
   createdAt: number;
   updatedAt: number;
 };
-
-export function upsertProviderConnection(input: {
-  connectionId: string;
-  providerId: string;
-  accountId?: string | null;
-  displayLabel?: string | null;
-  status?: string;
-  capabilities?: unknown;
-}): ProviderConnectionRecord {
-  const db = getDatabase();
-  const now = Date.now();
-  db.prepare(
-    `INSERT INTO provider_connections
-      (connection_id, provider_id, account_id, display_label, status, capabilities_json, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(connection_id) DO UPDATE SET provider_id=excluded.provider_id,
-      account_id=excluded.account_id, display_label=excluded.display_label, status=excluded.status,
-      capabilities_json=excluded.capabilities_json, updated_at=excluded.updated_at`,
-  ).run(
-    input.connectionId,
-    input.providerId,
-    input.accountId ?? null,
-    input.displayLabel ?? null,
-    input.status ?? 'unknown',
-    JSON.stringify(input.capabilities ?? {}),
-    now,
-    now,
-  );
-  return getProviderConnection(input.connectionId)!;
-}
 
 export function getProviderConnection(connectionId: string): ProviderConnectionRecord | null {
   const row = getDatabase()
@@ -605,4 +545,24 @@ export function recordResolverAttempt(
   } catch {
     /* optional DB */
   }
+}
+
+/** Titles seen earlier, for showing saved versions that only hold URIs. */
+export function listTrackDetails(uris: string[]) {
+  const out = new Map<
+    string,
+    { title: string; artist: string; album: string | null; durationMs: number | null }
+  >();
+  const wanted = [...new Set(uris)];
+  for (let i = 0; i < wanted.length; i += 500) {
+    const part = wanted.slice(i, i + 500);
+    const rows = getDatabase()
+      .prepare(
+        `SELECT spotify_uri uri,title,artist,album,duration_ms durationMs FROM tracks
+         WHERE spotify_uri IN (${part.map(() => '?').join(',')})`,
+      )
+      .all(...part) as any[];
+    for (const row of rows) out.set(row.uri, row);
+  }
+  return out;
 }

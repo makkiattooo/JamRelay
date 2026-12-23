@@ -1,4 +1,5 @@
 import { McpPermissionEngine } from '../mcp/permissions.js';
+import { hasToolSecurityMetadata } from '../mcp/tool-manifest.js';
 import type { McpOAuthStore } from '../mcp/oauth.js';
 import { getDatabase } from './database.js';
 import { toolContext } from '../mcp/context.js';
@@ -6,6 +7,7 @@ import { getRateLimit, recordRateLimit } from './state.js';
 import {
   claimEligibleJob,
   getJob,
+  getJobItems,
   getNextJobItems,
   hasRemainingJobItems,
   isJobCancelled,
@@ -16,44 +18,27 @@ import {
   updateJobPayload,
 } from './jobs.js';
 import type { ProviderRegistry } from '../providers/registry.js';
-import { resolveCandidates } from '../music/normalize.js';
+import { matchCandidates, type MatchQuery } from '../catalog/matching.js';
 import { parseProviderIdentifier } from '../providers/identifiers.js';
 
 export const JOB_TYPES = [
+  'add_tracks',
+  // Names used until 2.0; jobs created back then still finish.
   'bulk_add_tracks',
   'add_tracks_by_search',
   'create_playlist_from_tracks',
 ] as const;
-export type JobType = (typeof JOB_TYPES)[number];
-export type TrackJobPayload = {
-  provider: string;
-  connection_id: string;
-  phase?: 'created' | 'resolving' | 'ready_to_commit' | 'committing' | 'completed' | 'failed';
-  playlist_id?: string;
-  name?: string;
-  strict?: boolean;
-  dry_run?: boolean;
-  skip_duplicates?: boolean;
-  skip_existing?: boolean;
-};
-export type TrackJobItem = {
-  id?: string;
-  uri?: string;
-  title?: string;
-  artist?: string;
-  album?: string;
-  year?: number;
-};
-export type JobDefinition = { type: JobType; payload: TrackJobPayload; items: TrackJobItem[] };
-
 export type JobResolver = {
   resolve(
-    input: { title: string; artist: string; album?: string; year?: number },
+    input: MatchQuery & { artist: string },
     target?: { provider: string; connectionId: string },
   ): Promise<unknown>;
   hasConnection?: (connectionId: string, provider?: string) => boolean;
 };
-export function providerJobResolver(registry: ProviderRegistry, spotify: JobResolver): JobResolver {
+export function providerJobResolver(
+  registry: ProviderRegistry,
+  spotify: { resolve(input: MatchQuery & { artist: string }): Promise<unknown> },
+): JobResolver {
   return {
     hasConnection: (id, provider) => {
       const c = registry.getConnection(id);
@@ -69,13 +54,7 @@ export function providerJobResolver(registry: ProviderRegistry, spotify: JobReso
       if (target.provider === 'spotify' && target.connectionId === 'spotify-default')
         return spotify.resolve(input);
       const candidates = await c.catalog.searchTracks(`${input.title} ${input.artist}`);
-      const match = resolveCandidates(
-        candidates,
-        input.title,
-        input.artist,
-        input.album,
-        input.year,
-      );
+      const match = matchCandidates(candidates, input);
       if (match.status !== 'matched') return match;
       const id = match.match?.id;
       if (!id) throw Object.assign(new Error('INVALID_PROVIDER_RESOLUTION'), { permanent: true });
@@ -109,6 +88,8 @@ export class JobRunner {
       warn?: (x: unknown, message: string) => void;
     },
     private permissionStore?: McpOAuthStore,
+    /** Writes the tracks a job found. Without it every job waits for a decision. */
+    private commit?: (id: number) => Promise<unknown>,
   ) {
     for (const type of JOB_TYPES)
       this.executors.set(type, (execution) => this.resolveItems(execution));
@@ -188,12 +169,17 @@ export class JobRunner {
         job.ownerClientId && this.permissionStore
           ? () => this.permissionStore!.policyFor(job.ownerClientId, saved?.issuedAt)
           : undefined;
+      // Jobs from 2.0 were started by tools that no longer exist.
+      const operation = hasToolSecurityMetadata(saved?.tool)
+        ? saved.tool
+        : 'add_tracks_to_playlist';
       await toolContext.run(
         {
           requestId: `job_${id}`,
           signal,
           deadlineAt: Date.now() + 300_000,
-          operation: saved?.tool ?? 'create_bulk_job',
+          operation,
+          writeAllowed: true,
           mcpAccess: saved,
           resolveAccess,
         },
@@ -260,7 +246,7 @@ export class JobRunner {
           queueJobId: id,
           signal,
           deadlineAt: Date.now() + 60_000,
-          operation: toolContext.get()?.operation ?? 'create_bulk_job',
+          operation: toolContext.get()?.operation ?? 'add_tracks_to_playlist',
         },
         async () => {
           if (typeof input.id === 'string' || typeof input.uri === 'string') {
@@ -290,6 +276,9 @@ export class JobRunner {
               artist: String(input.artist),
               album: typeof input.album === 'string' ? input.album : undefined,
               year: typeof input.year === 'number' ? input.year : undefined,
+              isrc: typeof input.isrc === 'string' ? input.isrc : undefined,
+              version: input.version as MatchQuery['version'],
+              durationMs: typeof input.duration_ms === 'number' ? input.duration_ms : undefined,
             },
             { provider, connectionId },
           );
@@ -309,7 +298,17 @@ export class JobRunner {
       });
     }
     if (signal.aborted || isJobCancelled(id)) return;
-    if (hasRemainingJobItems(id)) setJobStatus(id, 'pending', Date.now());
-    else updateJobPayload(id, { ...job.payload, phase: 'ready_to_commit' });
+    if (hasRemainingJobItems(id)) return void setJobStatus(id, 'pending', Date.now());
+    updateJobPayload(id, { ...job.payload, phase: 'ready_to_commit' });
+    // Nothing left to decide: finish the job. Otherwise it waits for commit or cancel.
+    const items = getJobItems(id);
+    const found = items.filter((item) => item.status === 'completed').length;
+    if (
+      this.commit &&
+      job.payload.auto_commit &&
+      found &&
+      (found === items.length || job.payload.strict === false)
+    )
+      await this.commit(id);
   }
 }

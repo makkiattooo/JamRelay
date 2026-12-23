@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../version.js';
 import { ENABLED_PROVIDERS } from '../providers/enabled.js';
 import { hashOwnerPassword, passwordProblem, validPasswordHash } from '../mcp/owner-password.js';
 import { randomBytes } from 'node:crypto';
@@ -14,7 +15,6 @@ import {
   rememberErrorLanguage,
   languageNames,
   type Message,
-  type Language,
 } from '../cli/i18n/index.js';
 import {
   clearScreen,
@@ -280,7 +280,7 @@ export async function setup(nonInteractive = false, reconfigure = false) {
     for (const [key, value] of Object.entries(process.env))
       if (
         value !== undefined &&
-        /^(SPOTIFY_|SOUNDCLOUD_|APPLE_MUSIC_|YOUTUBE_|TOKEN_ENCRYPTION_KEY$|PROVIDER_CREDENTIAL_STORE_PATH$|MCP_|JAMRELAY_(DATA_DIR|DB_PATH|TOOLSET|INSTALL_MODE)$|HOST$|PORT$|PUBLIC_BASE_URL$|TRUST_PROXY$|LOG_LEVEL$|ALTERNATE_TRACK_RESOLVER_)/.test(
+        /^(SPOTIFY_|SOUNDCLOUD_|APPLE_MUSIC_|YOUTUBE_|TOKEN_ENCRYPTION_KEY$|PROVIDER_CREDENTIAL_STORE_PATH$|MCP_|JAMRELAY_(DATA_DIR|DB_PATH|TOOLSET|INSTALL_MODE|SYNC_MINUTES)$|HOST$|PORT$|PUBLIC_BASE_URL$|TRUST_PROXY$|LOG_LEVEL$|ALTERNATE_TRACK_RESOLVER_)/.test(
           key,
         )
       )
@@ -490,10 +490,17 @@ export async function doctor(json = false) {
       'MCP_OAUTH_CLIENTS_PATH',
     ])
       writable(settings[key]);
-    if (await portOccupied(config.HOST, config.PORT))
-      warnings.push(
-        'Port is occupied (expected if JamRelay is running); check jamrelay status and /health.',
+    if (await portOccupied(config.HOST, config.PORT)) {
+      const { runningServer } = await import('../cli/network-context.js');
+      const server = await runningServer(
+        localBaseUrl({ ...process.env, PORT: String(config.PORT) }),
       );
+      if (!server) warnings.push('The port is used by another program, not by JamRelay.');
+      else if (server.version !== APP_VERSION)
+        warnings.push('Another version of JamRelay is running; restart it to use this one.');
+      else if (server.status !== 'ok')
+        errors.push('JamRelay is running but reports a problem; see its log.');
+    }
     if (new URL(config.PUBLIC_BASE_URL).protocol === 'https:' && config.TRUST_PROXY === 'false')
       warnings.push(
         'HTTPS origin: configure TRUST_PROXY for your trusted reverse proxy if TLS terminates there.',
@@ -526,6 +533,14 @@ export async function doctor(json = false) {
           .at(-1);
         if (applied.at(-1)?.version !== latest)
           warnings.push('Database migrations pending; start JamRelay to apply them.');
+        else if (
+          db
+            .prepare(
+              "SELECT 1 FROM sync_state WHERE source='history' AND last_error IS NOT NULL LIMIT 1",
+            )
+            .get()
+        )
+          warnings.push('The listening history cannot be updated; see jamrelay status.');
       } finally {
         db.close();
       }

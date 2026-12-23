@@ -5,7 +5,8 @@ import {
   upsertTrackProviderMapping,
 } from '../db/state.js';
 import { getRateLimit } from '../db/state.js';
-import { normalizeText, resolveCandidates, type MusicCandidate } from '../music/normalize.js';
+import { matchCandidates } from '../catalog/matching.js';
+import type { MusicCandidate } from '../music/normalize.js';
 import { mapLimit } from '../utils/concurrency.js';
 
 export type TransferClassification =
@@ -241,39 +242,17 @@ export async function planPlaylistTransfer(
     const query = source.title + ' ' + source.artist;
     const key = `${deps.destinationProvider}:${deps.destinationConnectionId}:${query}`;
     const candidates = searchResults.get(key) ?? [];
-    const result = resolveCandidates(
-      candidates,
-      source.title,
-      source.artist,
-      source.album,
-      undefined,
-      { isrc: source.isrc, durationMs: source.durationMs },
-    );
+    const result = matchCandidates(candidates, {
+      title: source.title,
+      artist: source.artist,
+      album: source.album,
+      isrc: source.isrc,
+      durationMs: source.durationMs,
+    });
     const views = (result.candidates ?? [])
       .slice(0, 5)
       .map((candidate: any) => ({ ...candidateView(candidate), confidence: candidate.score ?? 0 }));
-    const match: any = (result as any).match;
-    const baseTitle = (value: string) =>
-      normalizeText(value)
-        .replace(/\b(?:live|remix|radio edit|acoustic|instrumental|remaster(?:ed)?)\b/g, '')
-        .trim();
-    const ambiguousVersions =
-      (result.candidates ?? []).filter(
-        (candidate: any) =>
-          baseTitle(candidate.name) === baseTitle(source.title) &&
-          normalizeText(candidate.artists?.[0]?.name ?? '') === normalizeText(source.artist),
-      ).length > 1;
-    if (ambiguousVersions) {
-      items.push({
-        ...base,
-        classification: 'ambiguous',
-        confidence: match?.score ?? null,
-        reason: 'Multiple destination versions share the same normalized title and artist.',
-        evidence: ['version markers', 'ambiguity safety threshold'],
-        candidates: views,
-      });
-      continue;
-    }
+    const match = result.match;
     if (result.status === 'ambiguous') {
       items.push({
         ...base,

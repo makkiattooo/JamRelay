@@ -1,361 +1,176 @@
-import {
-  PLAYLIST_AUTOMATION_TOOL_NAMES,
-  PLAYLIST_PERSONALIZATION_TOOL_NAMES,
-} from '../playlists/tool-names.js';
+import type { ProviderCapabilities } from '../providers/capabilities.js';
 
-export type ToolExecutionClass =
-  'interactive_read' | 'interactive_write' | 'heavy_read' | 'heavy_write';
+export type ToolGroup =
+  'info' | 'catalog' | 'playback' | 'library' | 'listening' | 'playlists' | 'operations';
 
 export type ToolSecurityMetadata = {
+  group: ToolGroup;
   permission: string;
-  providers?: readonly string[];
   readOnly: boolean;
+  /**
+   * May remove or reorder something. Taking apart a playlist also needs playlist.destructive,
+   * which the writer checks at the moment it knows what would be lost.
+   */
   destructive: boolean;
-  idempotent: boolean;
-  executionClass: ToolExecutionClass;
+  /** Longer time budget: may need many provider requests. */
+  heavy: boolean;
+  /** What the account must be able to do. Without it the tool needs no account. */
+  capability?: Exclude<keyof ProviderCapabilities, 'playlistOperations'>;
+  providers?: readonly string[];
+  /** Works on two accounts, so its access is not narrowed to one. */
+  multiAccount?: boolean;
 };
 
-const heavy = new Set([
-  'execute_playlist_transfer',
-  'sync_playlist_transfer',
-  'create_bulk_job',
-  'commit_job',
-  'add_tracks_by_search',
-  'bulk_add_tracks',
-  'create_playlist_from_tracks',
-]);
+const read = (
+  group: ToolGroup,
+  permission: string,
+  capability?: ToolSecurityMetadata['capability'],
+  more: Partial<ToolSecurityMetadata> = {},
+): ToolSecurityMetadata => ({
+  group,
+  permission,
+  capability,
+  readOnly: true,
+  destructive: false,
+  heavy: false,
+  ...more,
+});
+const write = (...args: Parameters<typeof read>): ToolSecurityMetadata => ({
+  ...read(...args),
+  readOnly: false,
+});
+const heavy = { heavy: true };
+const spotify = { providers: ['spotify'] };
 
-const destructive = new Set([
-  'apply_playlist_recipe',
-  'sync_playlists',
-  'playlist_trim_to_duration',
-  'move_artist_tracks',
-  'remove_artist_from_playlist',
-  'filter_playlist',
-  'sort_by_personal_affinity',
-  'personalize_playlist',
-  'avoid_recently_played',
-  'execute_playlist_transfer',
-  'sync_playlist_transfer',
-  'remove_tracks_from_playlist',
-  'replace_playlist_tracks',
-  'deduplicate_playlist',
-  'remove_saved_tracks',
-  'restore_playlist_snapshot',
-  'undo_last_playlist_change',
-  'semantic_deduplicate_playlist',
-  'smart_shuffle_playlist',
-  'balance_artists',
-  'limit_artist_share',
-  'smart_insert_tracks',
-  'optimize_playlist',
-]);
+/** The one list of tools: what each may do and what it needs. */
+export const TOOLS: Record<string, ToolSecurityMetadata> = {
+  get_server_info: read('info', 'diagnostics.read'),
+  get_connections: read('info', 'diagnostics.read'),
+  get_diagnostics: read('info', 'diagnostics.read'),
 
-const readOnly = new Set([
-  'get_server_info',
-  'split_playlist_balanced',
-  'get_playlist_stats',
-  'get_connections',
-  'get_capabilities',
-  'search_tracks',
-  'search_artists',
-  'search_albums',
-  'get_track',
-  'get_artist',
-  'get_my_playlists',
-  'get_playlist',
-  'get_playlist_tracks',
-  'get_playlist_chapters',
-  'chapterize_playlist',
-  'get_top_tracks',
-  'get_top_artists',
-  'get_recently_played',
-  'get_saved_tracks',
-  'check_saved_tracks',
-  'find_track_exact',
-  'find_playlist_by_name',
-  'get_currently_playing',
-  'get_playback_state',
-  'get_devices',
-  'get_state_diagnostics',
-  'get_rate_limit_status',
-  'get_recent_api_errors',
-  'get_job_status',
-  'list_jobs',
-  'plan_playlist_transfer',
-  'playlist_rules_engine',
-  'estimate_operation_cost',
-  'session_history',
-  'rank_playlist_tracks',
-  'compare_playlists',
-  'build_session_queue',
-  'smart_next',
-  'playlist_diff',
-  'playlist_health_report',
-  'verify_playlist_integrity',
-  'dry_run_playlist_operation',
-  'export_playlist',
-  'preview_playlist_import',
-]);
+  search: read('catalog', 'catalog.read', 'catalog'),
+  resolve_tracks: read('catalog', 'catalog.read', 'catalog', heavy),
+  get_catalog_items: read('catalog', 'catalog.read', 'catalog', heavy),
+  get_discography: read('catalog', 'catalog.read', 'catalog', { ...heavy, ...spotify }),
+  check_collection: read('catalog', 'library.read', 'library', { ...heavy, ...spotify }),
+  remember_track: write('catalog', 'library.write', 'catalog', spotify),
 
-const catalog = new Set([
-  'search_tracks',
-  'search_artists',
-  'search_albums',
-  'get_track',
-  'get_artist',
-]);
-const libraryRead = new Set([
-  'get_top_tracks',
-  'get_top_artists',
-  'get_recently_played',
-  'get_saved_tracks',
-  'check_saved_tracks',
-  'find_track_exact',
-]);
-const playbackRead = new Set(['get_currently_playing', 'get_playback_state', 'get_devices']);
-const playbackControl = new Set([
-  'play',
-  'pause',
-  'next_track',
-  'previous_track',
-  'seek',
-  'set_volume',
-  'transfer_playback',
-  'play_playlist_chapter',
-  'resume_playlist_chapter',
-]);
-const libraryWrite = new Set(['save_tracks', 'remove_saved_tracks', 'remember_track']);
-const playlistRead = new Set([
-  'split_playlist_balanced',
-  'get_playlist_stats',
-  'find_playlist_by_name',
-  'get_my_playlists',
-  'get_playlist',
-  'get_playlist_tracks',
-  'get_playlist_chapters',
-  'chapterize_playlist',
-  'playlist_rules_engine',
-  'estimate_operation_cost',
-  'playlist_diff',
-  'playlist_health_report',
-  'verify_playlist_integrity',
-  'dry_run_playlist_operation',
-  'export_playlist',
-  'get_job_status',
-  'list_jobs',
-]);
-const diagnosticsRead = new Set([
-  'get_server_info',
-  'get_connections',
-  'get_capabilities',
-  'get_state_diagnostics',
-  'get_rate_limit_status',
-  'get_recent_api_errors',
-]);
+  get_playback: read('playback', 'playback.read', 'playback'),
+  control_playback: write('playback', 'playback.control', 'playback', spotify),
+  add_to_queue: write('playback', 'playback.control', 'playback', spotify),
 
-const explicitlyRegistered = new Set([
-  'get_server_info',
-  'reorder_playlist_tracks',
-  'get_playlist_stats',
-  'remember_track',
-  'add_tracks_by_search',
-  'add_tracks_to_playlist',
-  'apply_playlist_recipe',
-  'balance_artists',
-  'bulk_add_tracks',
-  'cancel_job',
-  'chapterize_playlist',
-  'check_saved_tracks',
-  'clone_playlist',
-  'commit_job',
-  'create_bulk_job',
-  'create_playlist',
-  'create_playlist_from_tracks',
-  'deduplicate_playlist',
-  'dry_run_playlist_operation',
-  'estimate_operation_cost',
-  'execute_playlist_transfer',
-  'export_playlist',
-  'extend_playlist_to_duration',
-  'filter_playlist',
-  'find_playlist_by_name',
-  'find_track_exact',
-  'get_capabilities',
-  'get_connections',
-  'get_currently_playing',
-  'get_devices',
-  'get_job_status',
-  'get_my_playlists',
-  'get_playback_state',
-  'get_playlist',
-  'get_playlist_chapters',
-  'get_playlist_tracks',
-  'get_rate_limit_status',
-  'get_recent_api_errors',
-  'get_recently_played',
-  'get_saved_tracks',
-  'get_state_diagnostics',
-  'limit_artist_share',
-  'list_jobs',
-  'merge_playlists_smart',
-  'optimize_playlist',
-  'pause',
-  'plan_playlist_transfer',
-  'play',
-  'play_playlist_chapter',
-  'playlist_diff',
-  'playlist_health_report',
-  'playlist_recipe',
-  'playlist_rules_engine',
-  'playlist_trim_to_duration',
-  'preview_playlist_import',
-  'import_playlist',
-  'previous_track',
-  'remove_tracks_from_playlist',
-  'replace_playlist_tracks',
-  'restore_playlist_snapshot',
-  'resume_job',
-  'resume_playlist_chapter',
-  'seek',
-  'semantic_deduplicate_playlist',
-  'set_volume',
-  'smart_insert_tracks',
-  'smart_shuffle_playlist',
-  'snapshot_playlist',
-  'sync_playlist_transfer',
-  'sync_playlists',
-  'transfer_playback',
-  'undo_last_playlist_change',
-  'update_playlist_details',
-  'verify_playlist_integrity',
-  'save_tracks',
-  'remove_saved_tracks',
-  'next_track',
-  'search_tracks',
-  'search_artists',
-  'search_albums',
-  'get_track',
-  'get_artist',
-  'get_top_tracks',
-  'get_top_artists',
-]);
+  get_library: read('library', 'library.read', 'library'),
+  check_library: read('library', 'library.read', 'library'),
+  update_library: write('library', 'library.write', 'library', { destructive: true }),
 
-const playlistWrite = new Set([
-  'add_tracks_by_search',
-  'bulk_add_tracks',
-  'create_playlist_from_tracks',
-  'playlist_recipe',
-  'merge_playlists_smart',
-  'extend_playlist_to_duration',
-  'clone_playlist',
-  'snapshot_playlist',
-  'import_playlist',
-  'archive_playlist',
-]);
-const permissionFor = (name: string): string => {
-  if (catalog.has(name)) return 'catalog.read';
-  if (libraryRead.has(name)) return 'library.read';
-  if (playbackRead.has(name)) return 'playback.read';
-  if (playbackControl.has(name)) return 'playback.control';
-  if (libraryWrite.has(name)) return 'library.write';
-  if (diagnosticsRead.has(name)) return 'diagnostics.read';
-  if (playlistRead.has(name)) return 'playlist.read';
-  if (name === 'plan_playlist_transfer') return 'transfer.plan';
-  if (name === 'execute_playlist_transfer' || name === 'sync_playlist_transfer')
-    return 'transfer.execute';
-  if (
-    [
-      'create_bulk_job',
-      'resume_job',
-      'commit_job',
-      'cancel_job',
-      'create_playlist',
-      'add_tracks_to_playlist',
-      'update_playlist_details',
-      'reorder_playlist_tracks',
-    ].includes(name)
-  )
-    return 'playlist.write';
-  if (destructive.has(name)) return 'playlist.destructive';
-  if (playlistWrite.has(name)) return 'playlist.write';
-  if (
-    [
-      'session_history',
-      'rank_playlist_tracks',
-      'compare_playlists',
-      'build_session_queue',
-      'smart_next',
-    ].includes(name)
-  )
-    return 'personalization.read';
-  if (name === 'preview_playlist_import') return 'playlist.read';
-  throw new Error(`TOOL_PERMISSION_MISSING:${name}`);
+  get_listening_history: read('listening', 'library.read', 'history', heavy),
+  get_top_items: read('listening', 'library.read', 'history'),
+  get_taste_profile: read('listening', 'personalization.read', 'history', heavy),
+  manage_preferences: write('listening', 'library.write', 'catalog'),
+  smart_next: read('listening', 'personalization.read', 'playback', heavy),
+
+  list_playlists: read('playlists', 'playlist.read', 'playlistRead', heavy),
+  get_playlist: read('playlists', 'playlist.read', 'playlistRead', heavy),
+  analyze_playlist: read('playlists', 'playlist.read', 'playlistRead', heavy),
+  compare_playlists: read('playlists', 'playlist.read', 'playlistRead', heavy),
+  create_playlist: write('playlists', 'playlist.write', 'playlistWrite', heavy),
+  update_playlist_details: write('playlists', 'playlist.write', 'playlistWrite'),
+  add_tracks_to_playlist: write('playlists', 'playlist.write', 'playlistWrite', heavy),
+  plan_playlist_edit: read('playlists', 'playlist.read', 'playlistRead', heavy),
+  plan_playlist_build: read('playlists', 'playlist.read', 'playlistRead', heavy),
+  plan_playlist_split: read('playlists', 'playlist.read', 'playlistRead', heavy),
+  plan_playlist_restore: read('playlists', 'playlist.read', 'playlistRead', heavy),
+  plan_playlist_transfer: read('playlists', 'transfer.plan', undefined, {
+    ...heavy,
+    multiAccount: true,
+  }),
+  apply_plan: write('playlists', 'playlist.write', undefined, { ...heavy, destructive: true }),
+  get_playlist_versions: read('playlists', 'playlist.read', 'playlistRead'),
+  save_playlist_version: write('playlists', 'playlist.write', 'playlistRead', heavy),
+  manage_recipes: write('playlists', 'playlist.write'),
+  export_playlist: read('playlists', 'playlist.read', 'playlistRead', heavy),
+  import_playlist: write('playlists', 'playlist.write', 'playlistWrite', heavy),
+  chapterize_playlist: read('playlists', 'playlist.read', 'playlistRead', {
+    ...heavy,
+    ...spotify,
+  }),
+  get_playlist_chapters: read('playlists', 'playlist.read', 'playlistRead', {
+    ...heavy,
+    ...spotify,
+  }),
+  play_playlist_chapter: write('playlists', 'playback.control', 'playback', {
+    ...heavy,
+    ...spotify,
+  }),
+
+  get_operation: read('operations', 'playlist.read'),
+  manage_operation: write('operations', 'playlist.write', undefined, {
+    ...heavy,
+    destructive: true,
+  }),
 };
 
-const spotifyOnly = new Set([
-  ...PLAYLIST_AUTOMATION_TOOL_NAMES.filter((name) => name !== 'playlist_recipe'),
-  'find_track_exact',
-  'remember_track',
-  'find_playlist_by_name',
-  'get_playlist_stats',
-  'save_tracks',
-  'remove_saved_tracks',
-  'get_top_tracks',
-  'get_top_artists',
-  'get_devices',
-  'play',
-  'pause',
-  'next_track',
-  'previous_track',
-  'seek',
-  'set_volume',
-  'transfer_playback',
-  'playlist_health_report',
-  'snapshot_playlist',
-  'restore_playlist_snapshot',
-  'undo_last_playlist_change',
-  'playlist_diff',
-  'dry_run_playlist_operation',
-  'verify_playlist_integrity',
-  'semantic_deduplicate_playlist',
-  'smart_shuffle_playlist',
-  'balance_artists',
-  'limit_artist_share',
-  'smart_insert_tracks',
-  'optimize_playlist',
-  'deduplicate_playlist',
-  'chapterize_playlist',
-  'get_playlist_chapters',
-  'play_playlist_chapter',
-  'resume_playlist_chapter',
-]);
-export function getToolSecurityMetadata(name: string): ToolSecurityMetadata | undefined {
-  if (!hasToolSecurityMetadata(name)) return undefined;
-  const isReadOnly = readOnly.has(name);
-  const isDestructive = destructive.has(name);
-  const permission = permissionFor(name);
-  const isHeavy = heavy.has(name);
-  return {
-    permission,
-    ...(spotifyOnly.has(name) ? { providers: ['spotify'] } : {}),
-    readOnly: isReadOnly,
-    destructive: isDestructive,
-    idempotent:
-      isReadOnly &&
-      ['get_track', 'get_artist', 'get_playlist', 'get_playback_state', 'get_devices'].includes(
-        name,
-      ),
-    executionClass:
-      `${isHeavy ? 'heavy' : 'interactive'}_${isReadOnly ? 'read' : 'write'}` as ToolExecutionClass,
-  };
-}
+export const getToolSecurityMetadata = (name: string): ToolSecurityMetadata | undefined =>
+  Object.hasOwn(TOOLS, name) ? TOOLS[name] : undefined;
+export const hasToolSecurityMetadata = (name: string) => Object.hasOwn(TOOLS, name);
 
-export function hasToolSecurityMetadata(name: string): boolean {
-  return (
-    explicitlyRegistered.has(name) ||
-    [...PLAYLIST_AUTOMATION_TOOL_NAMES, ...PLAYLIST_PERSONALIZATION_TOOL_NAMES].includes(
-      name as never,
-    )
+const inGroup = (...groups: ToolGroup[]) =>
+  Object.keys(TOOLS).filter(
+    (name) => TOOLS[name]!.group === 'info' || groups.includes(TOOLS[name]!.group),
   );
-}
+
+const ESSENTIAL = [
+  'get_server_info',
+  'get_connections',
+  'search',
+  'resolve_tracks',
+  'get_playback',
+  'control_playback',
+  'add_to_queue',
+  'smart_next',
+  'list_playlists',
+  'get_playlist',
+  'create_playlist',
+  'add_tracks_to_playlist',
+  'plan_playlist_edit',
+  'plan_playlist_build',
+  'plan_playlist_restore',
+  'apply_plan',
+  'get_operation',
+];
+const PLAYLIST_BASICS = [
+  'list_playlists',
+  'get_playlist',
+  'create_playlist',
+  'update_playlist_details',
+  'add_tracks_to_playlist',
+  'plan_playlist_edit',
+  'plan_playlist_restore',
+  'apply_plan',
+  'get_operation',
+];
+
+/** Tool selections for JAMRELAY_TOOLSET. The names of 2.0 keep working. */
+export const TOOLSETS = {
+  all: Object.keys(TOOLS),
+  advanced: Object.keys(TOOLS),
+  dangerous: Object.keys(TOOLS),
+  essential: ESSENTIAL,
+  core: [...ESSENTIAL, 'export_playlist', 'import_playlist'],
+  playback: inGroup('playback'),
+  playlists: [...inGroup(), ...PLAYLIST_BASICS],
+  playlist_power: inGroup('playlists', 'operations'),
+  discovery: inGroup('catalog', 'listening'),
+  personalization: inGroup('listening', 'playlists', 'operations'),
+  transfer: [
+    ...inGroup(),
+    'list_playlists',
+    'plan_playlist_transfer',
+    'apply_plan',
+    'get_operation',
+  ],
+  diagnostics: [...inGroup('operations')],
+} as const satisfies Record<string, readonly string[]>;
+export type ToolsetProfile = keyof typeof TOOLSETS;
+export const toolsetIncludes = (profile: ToolsetProfile, name: string) =>
+  (TOOLSETS[profile] as readonly string[]).includes(name);

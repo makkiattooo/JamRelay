@@ -26,6 +26,7 @@ const cfg = (path: string, clientsPath: string, overrides: Record<string, unknow
   MCP_OAUTH_DCR_ENABLED: 'true',
   TRUST_PROXY: 'false',
   SPOTIFY_MARKET: 'PL',
+  JAMRELAY_TOOLSET: 'all',
   ...overrides,
 });
 

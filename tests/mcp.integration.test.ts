@@ -3,13 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
-import {
-  registerTools,
-  REQUIRED_TOOL_NAMES,
-  SMART_PLAYLIST_TOOL_NAMES,
-  PLAYLIST_AUTOMATION_TOOL_NAMES,
-  PLAYLIST_PERSONALIZATION_TOOL_NAMES,
-} from '../src/mcp/tools.js';
+import { registerTools, TOOL_DEFINITIONS } from '../src/mcp/tools/index.js';
+import { harness } from './fixtures/harness.js';
+import { TOOLS, TOOLSETS } from '../src/mcp/tool-manifest.js';
+import { LEGACY_TOOLS } from '../src/mcp/legacy-tools.js';
 import { createApp } from '../src/index.js';
 function wire(raw: string) {
   if (raw.trimStart().startsWith('event:')) {
@@ -67,44 +64,56 @@ describe('MCP handler', () => {
     expect(called.result.content[0].text).toBe('pong');
   });
 });
-it('exposes exactly the required tools through tools/list', async () => {
-  const handler = createMcpHandler(
-    () => {
-      const s = new McpServer({ name: 'spotify', version: '1' });
-      registerTools(s, { request: async () => ({}), json: async () => ({}) } as any);
-      return s;
-    },
-    { legacy: 'stateless' },
-  );
-  const listed = await rpc(handler, { jsonrpc: '2.0', id: 10, method: 'tools/list', params: {} });
-  const names = listed.result.tools.map((x: any) => x.name);
-  expect(names).toHaveLength(87);
-  expect(new Set(names).size).toBe(87);
-  expect(names.sort()).toEqual(
-    [
-      ...REQUIRED_TOOL_NAMES,
-      ...SMART_PLAYLIST_TOOL_NAMES,
-      ...PLAYLIST_AUTOMATION_TOOL_NAMES,
-      ...PLAYLIST_PERSONALIZATION_TOOL_NAMES,
-      'get_connections',
-      'get_capabilities',
-      'get_server_info',
-      'preview_playlist_import',
-      'import_playlist',
-      'export_playlist',
-      'plan_playlist_transfer',
-      'execute_playlist_transfer',
-      'sync_playlist_transfer',
-      'chapterize_playlist',
-      'get_playlist_chapters',
-      'play_playlist_chapter',
-      'resume_playlist_chapter',
-    ].sort(),
-  );
-  const add = listed.result.tools.find((x: any) => x.name === 'add_tracks_to_playlist');
-  const search = listed.result.tools.find((x: any) => x.name === 'search_tracks');
-  expect(add.annotations.readOnlyHint).toBe(false);
-  expect(search.annotations.readOnlyHint).toBe(true);
+describe('tool catalog', () => {
+  it('describes, secures and groups every tool exactly once', () => {
+    const names = TOOL_DEFINITIONS.map((tool) => tool.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect([...names].sort()).toEqual(Object.keys(TOOLS).sort());
+    for (const [profile, tools] of Object.entries(TOOLSETS))
+      for (const name of tools) expect(names, `${profile} lists ${name}`).toContain(name);
+    for (const { name, description } of TOOL_DEFINITIONS)
+      expect(description.length, name).toBeLessThan(400);
+  });
+  it('points every name of 2.0 to a tool that exists', () => {
+    expect(Object.keys(LEGACY_TOOLS).length).toBeGreaterThan(60);
+    for (const [name, { tools, how }] of Object.entries(LEGACY_TOOLS)) {
+      expect(TOOLS, name).not.toHaveProperty(name);
+      expect(how, name).toBeTruthy();
+      for (const tool of tools) expect(TOOLS, `${name} -> ${tool}`).toHaveProperty(tool);
+    }
+  });
+  it('stays small enough for a model to read', async () => {
+    const size = async (toolset: any) => {
+      const h = await harness({ toolset });
+      const handler = createMcpHandler(
+        () => {
+          const s = new McpServer({ name: 'jamrelay', version: '1' });
+          registerTools(s, h.services, { toolset, safeMode: false });
+          return s;
+        },
+        { legacy: 'stateless' },
+      );
+      const { result } = await rpc(handler, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
+      const edit = result.tools.find((x: any) => x.name === 'plan_playlist_edit');
+      expect(edit.annotations.readOnlyHint).toBe(true);
+      expect(Object.keys(edit.inputSchema.$defs)).toEqual(
+        expect.arrayContaining(['Where', 'Source']),
+      );
+      return JSON.stringify(result).length;
+    };
+    // 2.0 needed 64 kB for its 96 tools.
+    expect(await size('all')).toBeLessThan(54_000);
+    expect(await size('essential')).toBeLessThan(30_000);
+  });
+  it('refuses unknown parameters everywhere', () => {
+    for (const { name, input } of TOOL_DEFINITIONS) {
+      const result = input.safeParse({ surely_not_a_parameter: 1 });
+      expect(
+        result.error?.issues.some((issue: any) => issue.code === 'unrecognized_keys'),
+        name,
+      ).toBe(true);
+    }
+  });
 });
 it('serves the real Express app with bearer auth and MCP v2 discovery/calls', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'jamrelay-mcp-http-'));
@@ -122,6 +131,7 @@ it('serves the real Express app with bearer auth and MCP v2 discovery/calls', as
     MCP_OAUTH_STORE_PATH: join(directory, 'oauth.json'),
     TRUST_PROXY: 'false',
     SPOTIFY_MARKET: 'PL',
+    JAMRELAY_TOOLSET: 'all',
   };
   const app = createApp(cfg, {
     auth: { connected: async () => false } as any,
@@ -184,11 +194,29 @@ it('serves the real Express app with bearer auth and MCP v2 discovery/calls', as
     });
     expect(response.status).toBe(200);
     const listed: any = wire(await response.text());
-    expect(listed.result.tools.map((t: any) => t.name)).toEqual([
-      'get_connections',
-      'get_server_info',
-      'get_capabilities',
-    ]);
+    // Nothing is connected, so only what works without an account is offered.
+    const names = listed.result.tools.map((t: any) => t.name);
+    expect(names).toEqual(expect.arrayContaining(['get_connections', 'get_server_info']));
+    expect(names).not.toContain('search');
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer test-key',
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: { name: 'smart_shuffle_playlist', arguments: { playlist_id: 'x' } },
+      }),
+    });
+    const replaced = JSON.parse(wire(await response.text()).result.content[0].text);
+    expect(replaced.error).toMatchObject({
+      code: 'TOOL_REPLACED',
+      details: { use: expect.arrayContaining(['plan_playlist_edit']) },
+    });
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await rm(directory, { recursive: true, force: true });

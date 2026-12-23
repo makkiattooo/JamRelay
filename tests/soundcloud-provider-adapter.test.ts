@@ -53,7 +53,7 @@ describe('SoundCloud provider adapter', () => {
 
   it('uses SoundCloud OAuth header and does not assume Spotify transport', async () => {
     const fetchMock = vi.fn(
-      async (_url: string, init: RequestInit) =>
+      async (_url: string, _init: RequestInit) =>
         new Response(JSON.stringify({ id: 1 }), {
           status: 200,
           headers: { 'content-type': 'application/json' },

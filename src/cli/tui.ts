@@ -251,12 +251,6 @@ export function showLoadingPanel(title: string, message: string) {
   return () => clearInterval(timer);
 }
 
-export function showResult(title: string, body: string, success = true) {
-  const rendered = `${color(success ? '32;1' : '31;1', success ? '●' : '×')} ${body}`;
-  activeRedraw = () => frame(title, rendered);
-  activeRedraw();
-}
-
 /** Redraw one stable screen instead of appending new copies while navigating. */
 export async function selectOption<T>(
   options: readonly { label: string; value: T }[],

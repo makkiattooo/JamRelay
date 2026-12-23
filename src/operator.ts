@@ -1,5 +1,7 @@
 import { selectPermissions, parsePolicy, parseTools } from './cli/permissions.js';
-import { probeHealth } from './cli/network-context.js';
+import { runningServer } from './cli/network-context.js';
+import { historyCoverage } from './taste/history.js';
+import { listSyncedConnections, syncStatus } from './taste/sync.js';
 import { effectiveBaseUrl, localBaseUrl } from './config.js';
 import { installationPaths } from './runtime/installation.js';
 import { knownMessage, translator, currentLanguage } from './cli/i18n/index.js';
@@ -139,23 +141,14 @@ export async function runOperator(
       return 0;
     }
     if (group === 'tools' && action === 'list') {
-      const { registerTools } = await import('./mcp/tools.js');
-      const { getToolSecurityMetadata } = await import('./mcp/tool-manifest.js');
-      const names: string[] = [];
-      registerTools(
-        { registerTool: (name: string) => void names.push(name) } as never,
-        {} as never,
-        undefined,
-        true,
-        undefined,
-        (process.env.JAMRELAY_TOOLSET || 'essential') as never,
-      );
+      const { TOOLS, TOOLSETS } = await import('./mcp/tool-manifest.js');
+      const profile = (process.env.JAMRELAY_TOOLSET || 'essential') as keyof typeof TOOLSETS;
       output(
         JSON.stringify(
-          names.map((name) => ({
+          [...new Set(TOOLSETS[profile] ?? TOOLSETS.essential)].map((name) => ({
             name,
-            permission: getToolSecurityMetadata(name)!.permission,
-            read_only: getToolSecurityMetadata(name)!.readOnly,
+            permission: TOOLS[name]!.permission,
+            read_only: TOOLS[name]!.readOnly,
           })),
           null,
           2,
@@ -165,21 +158,33 @@ export async function runOperator(
     }
     initializeDatabase();
     let result: unknown;
-    if (group === 'status')
+    if (group === 'status') {
+      // The public address may be unreachable from here while the server itself is fine.
+      const server =
+        (await runningServer(localBaseUrl())) ??
+        (await runningServer(effectiveBaseUrl(process.env)).catch(() => null));
       result = {
         version: APP_VERSION,
+        commit: process.env.JAMRELAY_COMMIT ?? null,
         configuration: installationPaths().config,
-        runtime: await probeHealth(localBaseUrl())
-          // The public address may be unreachable from here while the server itself is fine.
-          .then((ok) => ok || probeHealth(effectiveBaseUrl(process.env)))
-          .then((ok) => (ok ? 'reachable' : 'unhealthy'))
-          .catch(() => 'not reachable in this network context'),
+        runtime: !server
+          ? 'not reachable in this network context'
+          : server.version !== APP_VERSION
+            ? `running version ${server.version}; restart to use ${APP_VERSION}`
+            : server.status === 'ok' && server.schemaState === 'current'
+              ? 'reachable'
+              : 'unhealthy',
         database: getDatabaseStatus(),
         providers_configured: ['SPOTIFY_CLIENT_ID']
           .filter((k) => Boolean(process.env[k]))
           .map((k) => k.split('_CLIENT_ID')[0]!.toLowerCase()),
+        history: listSyncedConnections().map((connectionId) => ({
+          connection_id: connectionId,
+          ...historyCoverage(connectionId),
+          sources: syncStatus(connectionId),
+        })),
       };
-    else if (group === 'diagnostics') result = listStateDiagnostics();
+    } else if (group === 'diagnostics') result = listStateDiagnostics();
     else if (group === 'audit' && action === 'list') result = listAudit(Number(value) || 100);
     else if (group === 'connections' && action === 'list') {
       const records = await new EncryptedCredentialStore(credentialPath).list();
@@ -369,8 +374,23 @@ export async function runOperator(
     if (!json && group === 'status') {
       const t = translator(currentLanguage());
       const status = result as any;
+      const { database } = status;
+      const history = status.history.map((entry: any) => {
+        const failed = entry.sources.filter((source: any) => source.error);
+        return `${entry.connection_id}: ${entry.plays}${entry.latest ? ` (${entry.latest})` : ''}${
+          failed.length ? ` — ${failed.map((x: any) => `${x.source}: ${x.error}`).join(', ')}` : ''
+        }`;
+      });
       output(
-        `JamRelay\n${t('Version')}: ${status.version}\n${t('Configuration')}: ${status.configuration}\n${t('Runtime')}: ${status.runtime}\n${t('Database')}: ${JSON.stringify(status.database)}\n${t('Providers')}: ${status.providers_configured.join(', ') || t('none')}`,
+        [
+          'JamRelay',
+          `${t('Version')}: ${status.version}${status.commit ? ` (${status.commit.slice(0, 7)})` : ''}`,
+          `${t('Configuration')}: ${status.configuration}`,
+          `${t('Runtime')}: ${status.runtime}`,
+          `${t('Database')}: ${database.currentVersion} (${database.schemaState})`,
+          `${t('Providers')}: ${status.providers_configured.join(', ') || t('none')}`,
+          `${t('Recorded plays')}: ${history.join('\n  ') || t('none')}`,
+        ].join('\n'),
       );
     } else output(JSON.stringify(result, null, json ? 0 : 2));
     return 0;

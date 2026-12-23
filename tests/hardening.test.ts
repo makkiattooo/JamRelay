@@ -9,7 +9,7 @@ import { toApiError } from '../src/http/errors.js';
 import { createApp } from '../src/index.js';
 import { McpOAuthStore } from '../src/mcp/oauth.js';
 import { sanitizeProviderText } from '../src/mcp/untrusted.js';
-import { scoreTrack } from '../src/music/normalize.js';
+import { scoreCandidate } from '../src/catalog/matching.js';
 import { EncryptedCredentialStore } from '../src/providers/credential-store.js';
 import { fakeSpotify, trackEntry } from './fixtures/fake-spotify.js';
 
@@ -114,14 +114,12 @@ describe('safe mode and server info', () => {
   it('hides and refuses every change while safe mode is on', async () => {
     const { rpc, spotify } = await server({ JAMRELAY_SAFE_MODE: 'true' });
     const listed = (await rpc('tools/list')).body.result.tools;
-    expect(listed.map((tool: any) => tool.name)).not.toContain('smart_shuffle_playlist');
+    expect(listed.map((tool: any) => tool.name)).not.toContain('apply_plan');
     await rpc('tools/call', { name: 'create_playlist', arguments: { name: 'x' } });
     expect(spotify.writes).toEqual([]);
     const info = await rpc('tools/call', { name: 'get_server_info', arguments: {} });
-    expect(info.body.result.structuredContent).toMatchObject({
-      safe_mode: true,
-      tool_profile: 'all',
-    });
+    const content = JSON.parse(info.body.result.content[0].text);
+    expect(content).toMatchObject({ safe_mode: true, tool_profile: 'all' });
     expect(JSON.stringify(info.body)).not.toContain('k'.repeat(40));
   });
 });
@@ -169,15 +167,13 @@ describe('untrusted provider text and matching', () => {
       name,
       artists: [{ name: artist }],
     });
+    const score = (name: string, by: string, title: string, artist: string) =>
+      scoreCandidate(candidate(name, by), { title, artist }).score;
     expect(
-      scoreTrack(
-        candidate('Yesterday - Remastered 2009', 'The Beatles'),
-        'Yesterday',
-        'The Beatles',
-      ),
-    ).toBeGreaterThanOrEqual(0.75);
-    expect(scoreTrack(candidate('One (Live)', 'U2'), 'One', 'U2')).toBeLessThan(0.75);
-    expect(scoreTrack(candidate('Run', 'ABBA'), 'Run', 'AB')).toBeLessThan(0.75);
+      score('Yesterday - Remastered 2009', 'The Beatles', 'Yesterday', 'The Beatles'),
+    ).toBeGreaterThanOrEqual(0.8);
+    expect(score('One (Live)', 'U2', 'One', 'U2')).toBeLessThan(0.8);
+    expect(score('Run', 'ABBA', 'Run', 'AB')).toBeLessThan(0.8);
   });
 
   it('turns network failures into an actionable error', () => {
@@ -206,28 +202,9 @@ describe('MCP wire errors', () => {
       })
     ).body.result;
     expect(result.isError).toBe(true);
-    expect(result.structuredContent.error).toMatchObject({ code: 'CONNECTION_NOT_GRANTED' });
-    const list = (await rpc('tools/call', { name: 'get_connections', arguments: {} })).body.result;
-    expect(list.structuredContent ?? {}).not.toBeInstanceOf(Array);
-  });
-});
-
-describe('output schemas', () => {
-  it('advertises them and returns results that satisfy them', async () => {
-    const { rpc } = await server();
-    const tools = (await rpc('tools/list')).body.result.tools;
-    const described = tools.filter((tool: any) => tool.outputSchema).map((tool: any) => tool.name);
-    expect(described).toEqual(
-      expect.arrayContaining(['get_server_info', 'get_playlist_tracks', 'get_my_playlists']),
-    );
-    for (const [name, args] of [
-      ['get_server_info', {}],
-      ['get_playlist_tracks', { playlist_id: 'p'.repeat(22) }],
-    ] as const) {
-      const result = (await rpc('tools/call', { name, arguments: args })).body.result;
-      expect(result.isError).toBeFalsy();
-      expect(result.structuredContent).toBeDefined();
-    }
+    expect(JSON.parse(result.content[0].text).error).toMatchObject({
+      code: 'CONNECTION_NOT_GRANTED',
+    });
   });
 });
 

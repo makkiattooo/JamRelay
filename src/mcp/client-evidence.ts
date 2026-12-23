@@ -20,11 +20,3 @@ export function recordDiscovery(clientId: string, body: string) {
     /* Evidence is optional and must never affect MCP responses. */
   }
 }
-export function discoveryFor(clientId: string, after: number) {
-  if (!isDatabaseInitialized()) return undefined;
-  return getDatabase()
-    .prepare(
-      'SELECT verified_at, tool_count FROM mcp_client_discovery WHERE client_id=? AND verified_at>=?',
-    )
-    .get(clientId, after) as { verified_at: number; tool_count: number } | undefined;
-}

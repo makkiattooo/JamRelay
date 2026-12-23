@@ -20,13 +20,6 @@ const resource = (x: any): MusicCandidate | null => {
       }
     : null;
 };
-const playlist = (x: any) => ({
-  id: x?.id,
-  name: x?.attributes?.name,
-  description: x?.attributes?.description?.standard ?? x?.attributes?.description,
-  public: x?.attributes?.isPublic,
-  metadata: { providerUri: x?.attributes?.url },
-});
 const items = (x: any) => ({
   items: (x?.data ?? []).map((v: any) => ({ item: resource(v) })).filter((v: any) => v.item),
   total: x?.meta?.total,

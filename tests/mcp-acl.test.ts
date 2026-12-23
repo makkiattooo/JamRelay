@@ -1,17 +1,13 @@
-import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { McpOAuthStore } from '../src/mcp/oauth.js';
 import { OwnerSessionStore } from '../src/mcp/owner-session.js';
-import { registerTools } from '../src/mcp/tools.js';
-import { toolContext } from '../src/mcp/context.js';
-import type { ProviderConnection } from '../src/providers/types.js';
-
-const connection = (connectionId: string, provider: string): ProviderConnection => ({
-  summary: { connectionId, provider, connected: true, capabilities: { catalog: true } },
-});
+import { McpPermissionEngine } from '../src/mcp/permissions.js';
+import { LEGACY_TOOLS } from '../src/mcp/legacy-tools.js';
+import { trackEntry, uriOf } from './fixtures/fake-spotify.js';
+import { as, harness } from './fixtures/harness.js';
 
 describe('owner sessions', () => {
   it('uses a rotating, CSRF-bound session and invalidates the old token', () => {
@@ -60,80 +56,63 @@ describe('MCP grant ACLs', () => {
     expect(await store.accessPolicy(tokens.access)).toBeUndefined();
   });
 
-  it('filters get_connections to the grant and denies missing diagnostics permission', async () => {
-    const callbacks = new Map<string, (input: any) => Promise<any>>();
-    const server = {
-      registerTool(name: string, _config: unknown, callback: (input: any) => Promise<any>) {
-        callbacks.set(name, callback);
-      },
-    };
-    const registry = {
-      listConnections: () => [
-        connection('spotify-main', 'spotify').summary,
-        connection('soundcloud-main', 'soundcloud').summary,
-      ],
-      getConnection: () => undefined,
-    } as any;
-    registerTools(server as any, {} as any, undefined, false, registry);
-    const context = {
-      requestId: `test-${randomBytes(4).toString('hex')}`,
-      signal: new AbortController().signal,
-      deadlineAt: Date.now() + 1000,
-      mcpAccess: {
-        clientId: 'client-a',
-        connectionIds: ['spotify-main'],
-        permissions: ['diagnostics.read'],
-      },
-    };
-    const result = await toolContext.run(context, () => callbacks.get('get_connections')!({}));
-    expect(result.structuredContent.map((x: any) => x.connection_id)).toEqual(['spotify-main']);
-
-    const denied = await toolContext.run(
-      { ...context, mcpAccess: { ...context.mcpAccess, permissions: [] } },
-      () => callbacks.get('get_connections')!({}),
-    );
-    expect(denied.isError).toBe(true);
-    expect(denied.content[0].text).toContain('PERMISSION_NOT_GRANTED');
+  const grant = (permissions: string[], connectionIds = ['spotify-default']) => ({
+    clientId: 'client-a',
+    connectionIds,
+    permissions,
   });
 
-  it('does not let a read-only personalization grant execute a playlist write', async () => {
-    const callbacks = new Map<string, (input: any) => Promise<any>>();
-    const server = {
-      registerTool(name: string, _config: unknown, callback: (input: any) => Promise<any>) {
-        callbacks.set(name, callback);
-      },
-    };
-    const registry = {
-      listConnections: () => [connection('spotify-main', 'spotify')],
-      getConnection: () => undefined,
-      resolvePreferredReadTarget: () => ({
-        summary: {
-          connectionId: 'spotify-main',
-          provider: 'spotify',
-          capabilities: { playlistRead: true },
-        },
-        playlistRead: {
-          getPlaylist: async () => ({}),
-          getPlaylistTracks: async () => ({ items: [] }),
-          listPlaylists: async () => ({ items: [] }),
-        },
+  it('filters get_connections to the grant and denies missing diagnostics permission', async () => {
+    const h = await harness();
+    h.spotify.registry.register({
+      summary: { connectionId: 'other', provider: 'fixture', connected: true, capabilities: {} },
+    });
+    const list = () => h.call('get_connections');
+    const all = await list();
+    expect(JSON.stringify(all)).toContain('other');
+    const own = await as(['diagnostics.read'], list);
+    expect(JSON.stringify(own)).toContain('spotify-default');
+    expect(JSON.stringify(own)).not.toContain('other');
+    expect((await as([], list)).error.code).toBe('PERMISSION_NOT_GRANTED');
+  });
+
+  it('lets a read-only grant preview but not write', async () => {
+    const h = await harness();
+    const id = h.playlist([trackEntry(1), trackEntry(2)]);
+    const read = ['playlist.read', 'personalization.read'];
+    const plan = await as(read, () =>
+      h.call('plan_playlist_edit', {
+        playlist_id: id,
+        operations: [{ op: 'trim', max_tracks: 1 }],
       }),
-    } as any;
-    registerTools(server as any, {} as any, undefined, false, registry);
-    const result = await toolContext.run(
-      {
-        requestId: 'personalization-acl',
-        signal: new AbortController().signal,
-        deadlineAt: Date.now() + 1000,
-        mcpAccess: {
-          clientId: 'client-a',
-          connectionIds: ['spotify-main'],
-          permissions: ['personalization.read'],
-        },
-      },
-      () => callbacks.get('personalize_playlist')!({ playlist_id: 'playlist' }),
     );
-    expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain('PERMISSION_NOT_GRANTED');
+    expect(plan.status).toBe('ready');
+    const apply = () => h.call('apply_plan', { plan_id: plan.plan_id });
+    expect((await as(read, apply)).error.code).toBe('PERMISSION_NOT_GRANTED');
+    // Writing is granted, taking tracks away is not.
+    expect((await as([...read, 'playlist.write'], apply)).error.code).toBe(
+      'PERMISSION_NOT_GRANTED',
+    );
+    expect(h.spotify.writes).toEqual([]);
+    const add = () => h.call('add_tracks_to_playlist', { playlist_id: id, tracks: [uriOf(3)] });
+    h.spotify.learn(trackEntry(3));
+    expect(await as([...read, 'playlist.write'], add)).toMatchObject({ ok: true, added: 1 });
+    const other = as([...read, 'playlist.write', 'playlist.destructive'], apply, {
+      clientId: 'client-b',
+    });
+    expect((await other).error).toBeDefined();
+  });
+
+  it('keeps an allowlist written for the tools of 2.0 working', () => {
+    const allows = (tools: string[], tool: string, permissions = ['playlist.write']) =>
+      McpPermissionEngine.allows({ ...grant(permissions), tools }, tool);
+    const old = (tool: string) =>
+      Object.keys(LEGACY_TOOLS).filter((name) => LEGACY_TOOLS[name]!.tools.includes(tool));
+    const playback = old('control_playback');
+    expect(playback).toContain('pause');
+    expect(allows(playback, 'control_playback', ['playback.control'])).toBe(true);
+    // Being allowed to pause never grew into being allowed to do everything the new tool does.
+    expect(allows(['pause'], 'control_playback', ['playback.control'])).toBe(false);
+    expect(allows(['pause'], 'add_tracks_to_playlist')).toBe(false);
   });
 });

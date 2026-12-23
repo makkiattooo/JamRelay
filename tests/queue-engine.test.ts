@@ -21,7 +21,6 @@ import {
 } from '../src/db/jobs.js';
 import { JobRunner, providerJobResolver } from '../src/db/job-runner.js';
 import { toolContext } from '../src/mcp/context.js';
-import { registerAdvanced } from '../src/mcp/helpers.js';
 import { ProviderRegistry } from '../src/providers/registry.js';
 let root: string;
 beforeEach(async () => {
@@ -38,17 +37,6 @@ const until = async (fn: () => boolean) => {
   while (!fn() && Date.now() < end) await new Promise((r) => setTimeout(r, 10));
   expect(fn()).toBe(true);
 };
-function tools(
-  client: any = { request: async () => ({ items: [], next: null }), json: async () => ({}) },
-) {
-  const map = new Map<string, (a: any) => Promise<any>>();
-  registerAdvanced(
-    { registerTool: (n: string, _cfg: any, cb: any) => map.set(n, cb) },
-    client,
-    true,
-  );
-  return map;
-}
 const access = (clientId: string, connectionIds = ['spotify-default']) => ({
   requestId: 'test',
   signal: new AbortController().signal,
@@ -202,28 +190,6 @@ describe('durable queue safety', () => {
     expect(getJob(id).status).toBe('cancelled');
     expect(getJobItems(id)[0].status).toBe('pending');
   });
-  it('allows one concurrent commit and returns completed results idempotently', async () => {
-    const id = createJob('bulk_add_tracks', { phase: 'ready_to_commit', playlist_id: 'p' }, [{}]);
-    updateJobItem(getJobItems(id)[0].id, 'completed', { resolution: { uri: 'spotify:track:a' } });
-    let done!: (v: any) => void;
-    const json = vi.fn(
-      async () =>
-        new Promise((r) => {
-          done = r;
-        }),
-    );
-    const map = tools({ request: async () => ({ items: [], next: null }), json });
-    const first = map.get('commit_job')!({ job_id: id });
-    await until(() => json.mock.calls.length === 1);
-    const duplicate = await map.get('commit_job')!({ job_id: id });
-    expect(duplicate.structuredContent.error).toBeDefined();
-    done({});
-    expect((await first).structuredContent.job_status).toBe('completed');
-    expect((await map.get('commit_job')!({ job_id: id })).structuredContent.job_status).toBe(
-      'completed',
-    );
-    expect(json).toHaveBeenCalledTimes(1);
-  });
   it('marks interrupted commits for manual review and never resumes or replays them', () => {
     const id = createJob('bulk_add_tracks', { phase: 'ready_to_commit' }, []);
     expect(reserveJobCommit(id)).toBe(true);
@@ -261,9 +227,6 @@ describe('durable queue safety', () => {
         expect(() => getJob(id)).toThrow('JOB_ACCESS_DENIED');
         expect(() => cancelJob(id)).toThrow('JOB_ACCESS_DENIED');
         expect(() => resumeJob(id)).toThrow('JOB_ACCESS_DENIED');
-        await expect(tools().get('commit_job')!({ job_id: id })).rejects.toThrow(
-          'JOB_ACCESS_DENIED',
-        );
       });
   });
   it('does not automatically expose legacy unowned jobs to MCP clients', async () => {
@@ -272,33 +235,7 @@ describe('durable queue safety', () => {
   });
 });
 
-describe('external commit race recovery', () => {
-  it('retains cancellation and manual review when a provider write completes late', async () => {
-    const id = createJob('bulk_add_tracks', { phase: 'ready_to_commit', playlist_id: 'p' }, [{}]);
-    updateJobItem(getJobItems(id)[0].id, 'completed', { resolution: { uri: 'spotify:track:a' } });
-    let finish!: (v: any) => void;
-    const json = vi.fn(
-      async () =>
-        new Promise((r) => {
-          finish = r;
-        }),
-    );
-    const map = tools({ request: async () => ({ items: [], next: null }), json });
-    const committing = map.get('commit_job')!({ job_id: id });
-    await until(() => json.mock.calls.length === 1);
-    cancelJob(id);
-    finish({});
-    const result = await committing;
-    expect(result.structuredContent.job_status).toBe('cancelled');
-    expect(getJob(id)).toMatchObject({
-      status: 'cancelled',
-      commitState: 'uncertain',
-      manualReview: 1,
-    });
-    expect(resumeJob(id)).toBe(false);
-    recoverInterruptedJobs();
-    expect(getJob(id).status).toBe('cancelled');
-  });
+describe('workers', () => {
   it('runs two workers without duplicate resolution', async () => {
     const id = createJob('bulk_add_tracks', {}, [{ title: 'a', artist: 'b' }]);
     const resolve = vi.fn(async () => ({ status: 'matched', id: 'x', uri: 'spotify:track:x' }));
@@ -327,80 +264,7 @@ describe('external commit race recovery', () => {
   });
 });
 
-describe('provider commit and grant integration', () => {
-  it('commits provider-native IDs through the original connection when the adapter returns no ok flag', async () => {
-    const id = createJob(
-      'bulk_add_tracks',
-      {
-        phase: 'ready_to_commit',
-        playlist_id: 'ytplaylist',
-        provider: 'youtube',
-        connection_id: 'yt',
-      },
-      [{}],
-    );
-    updateJobItem(getJobItems(id)[0].id, 'completed', { resolution: { uri: 'video-_1' } });
-    const add = vi.fn(async () => ({ added: 1, quota_cost: 50 }));
-    const map = new Map<string, (a: any) => Promise<any>>();
-    registerAdvanced(
-      { registerTool: (n: string, _c: any, cb: any) => map.set(n, cb) },
-      { request: async () => null, json: vi.fn() } as any,
-      true,
-      undefined,
-      { add } as any,
-    );
-    const result = await map.get('commit_job')!({ job_id: id });
-    expect(result.structuredContent.job_status).toBe('completed');
-    expect(add).toHaveBeenCalledWith(
-      'ytplaylist',
-      ['video-_1'],
-      expect.objectContaining({ provider: 'youtube', connection_id: 'yt' }),
-    );
-  });
-  it('enforces the manifest and client identity through the real MCP tool wrapper', async () => {
-    const { registerTools } = await import('../src/mcp/tools.js');
-    const registry = new ProviderRegistry();
-    registry.register({
-      summary: {
-        connectionId: 'spotify-default',
-        provider: 'spotify',
-        capabilities: { catalog: true, playlistWrite: true },
-      },
-    });
-    const map = new Map<string, (a: any) => Promise<any>>();
-    registerTools(
-      { registerTool: (n: string, _cfg: any, cb: any) => map.set(n, cb) } as any,
-      { request: async () => null, json: async () => null } as any,
-      undefined,
-      true,
-      registry,
-    );
-    const created = await toolContext.run(access('a'), () =>
-      map.get('create_bulk_job')!({
-        type: 'bulk_add_tracks',
-        payload: {},
-        items: [{ id: 'abc' }],
-        max_attempts: 5,
-      }),
-    );
-    const id = created.structuredContent.job_id;
-    expect(id).toBeGreaterThan(0);
-    for (const name of ['get_job_status', 'resume_job', 'commit_job', 'cancel_job']) {
-      const denied = await toolContext.run(access('b'), () =>
-        map.get(name)!({ job_id: id, offset: 0, limit: 25 }),
-      );
-      expect(denied.isError).toBe(true);
-      expect(denied.content[0].text).toContain('JOB_ACCESS_DENIED');
-    }
-    const noPermission = {
-      ...access('a'),
-      mcpAccess: { clientId: 'a', connectionIds: ['spotify-default'], permissions: [] },
-    };
-    const denied = await toolContext.run(noPermission, () =>
-      map.get('cancel_job')!({ job_id: id }),
-    );
-    expect(denied.content[0].text).toContain('PERMISSION_NOT_GRANTED');
-  });
+describe('upgrading', () => {
   it('upgrades a populated 0011 job database without changing history', async () => {
     const { mkdirSync, readdirSync, copyFileSync } = await import('node:fs');
     closeDatabase();
@@ -470,253 +334,5 @@ describe('atomic commit finalization', () => {
       commitState: 'uncertain',
       manualReview: 1,
     });
-  });
-});
-
-describe('commit recovery evidence', () => {
-  it('retains a pre-commit snapshot for an existing provider playlist', async () => {
-    const id = createJob(
-      'bulk_add_tracks',
-      { phase: 'ready_to_commit', provider: 'youtube', connection_id: 'yt', playlist_id: 'p' },
-      [{}],
-    );
-    updateJobItem(getJobItems(id)[0].id, 'completed', { resolution: { uri: 'video1' } });
-    const gateway = {
-      get: async () => ({ id: 'p', snapshot_id: 'before' }),
-      items: async () => ({
-        items: [{ id: 'old', name: 'Old', artists: [] }],
-        next: null,
-        total: 1,
-      }),
-      add: async () => ({ added: 1 }),
-    };
-    const callbacks = new Map<string, (a: any) => Promise<any>>();
-    registerAdvanced(
-      { registerTool: (n: string, _c: any, cb: any) => callbacks.set(n, cb) },
-      { request: async () => null, json: async () => null } as any,
-      true,
-      undefined,
-      gateway as any,
-    );
-    const result = await callbacks.get('commit_job')!({ job_id: id });
-    expect(result.structuredContent.job_status).toBe('completed');
-    const snapshot = getDatabase()
-      .prepare('SELECT provider_id,connection_id FROM playlist_snapshots WHERE id=?')
-      .get(getJob(id).payload.pre_commit_snapshot_id);
-    expect(snapshot).toMatchObject({ provider_id: 'youtube', connection_id: 'yt' });
-  });
-  it('preserves a newly created playlist ID if appending tracks fails', async () => {
-    const id = createJob(
-      'create_playlist_from_tracks',
-      { phase: 'ready_to_commit', name: 'Fixture' },
-      [{}],
-    );
-    updateJobItem(getJobItems(id)[0].id, 'completed', { resolution: { uri: 'spotify:track:a' } });
-    const callbacks = tools({
-      request: async () => null,
-      json: async (path: string) => {
-        if (path === '/me/playlists') return { id: 'created' };
-        throw new Error('upstream-failed');
-      },
-    });
-    await callbacks.get('commit_job')!({ job_id: id });
-    expect(getJob(id)).toMatchObject({
-      status: 'failed',
-      commitState: 'uncertain',
-      payload: { playlist_id: 'created', created_playlist: { id: 'created' }, manual_review: true },
-    });
-  });
-  it('retains ordered chunk progress and never automatically replays a partial failure', async () => {
-    const id = createJob(
-      'bulk_add_tracks',
-      { phase: 'ready_to_commit', playlist_id: 'p' },
-      Array.from({ length: 101 }, () => ({})),
-    );
-    getJobItems(id).forEach((row, i) =>
-      updateJobItem(row.id, 'completed', { resolution: { uri: `spotify:track:${i}` } }),
-    );
-    let writes = 0;
-    const callbacks = tools({
-      request: async () => null,
-      json: async () => {
-        if (++writes === 2) throw new Error('uncertain');
-        return {};
-      },
-    });
-    const result = await callbacks.get('commit_job')!({ job_id: id });
-    expect(result.structuredContent.result).toMatchObject({
-      partial: true,
-      successfully_written_count: 100,
-      completed_chunks: 1,
-      rollback_attempted: false,
-    });
-    expect(resumeJob(id)).toBe(false);
-    await callbacks.get('commit_job')!({ job_id: id });
-    expect(writes).toBe(2);
-  });
-});
-
-describe('commit target capability boundary', () => {
-  it('returns a capability error before reserving or writing an unsupported operation', async () => {
-    const id = createJob(
-      'bulk_add_tracks',
-      { phase: 'ready_to_commit', provider: 'youtube', connection_id: 'yt', playlist_id: 'p' },
-      [{}],
-    );
-    updateJobItem(getJobItems(id)[0].id, 'completed', { resolution: { uri: 'video1' } });
-    const add = vi.fn();
-    const callbacks = new Map<string, (a: any) => Promise<any>>();
-    registerAdvanced(
-      { registerTool: (n: string, _c: any, cb: any) => callbacks.set(n, cb) },
-      { request: async () => null, json: async () => null } as any,
-      true,
-      undefined,
-      {
-        assertSupported: () => {
-          throw new Error('unsupported');
-        },
-        add,
-      } as any,
-    );
-    const result = await callbacks.get('commit_job')!({ job_id: id });
-    expect(result.structuredContent.error).toBe('CAPABILITY_UNAVAILABLE');
-    expect(getJob(id).commitState).toBe('none');
-    expect(add).not.toHaveBeenCalled();
-  });
-  it('rejects a persisted resolution from another provider before external writes', async () => {
-    const id = createJob(
-      'bulk_add_tracks',
-      { phase: 'ready_to_commit', provider: 'youtube', connection_id: 'yt', playlist_id: 'p' },
-      [{}],
-    );
-    updateJobItem(getJobItems(id)[0].id, 'completed', {
-      resolution: { uri: 'spotify:track:a', provider: 'spotify', connection_id: 'spotify-default' },
-    });
-    const add = vi.fn();
-    const callbacks = new Map<string, (a: any) => Promise<any>>();
-    registerAdvanced(
-      { registerTool: (n: string, _c: any, cb: any) => callbacks.set(n, cb) },
-      { request: async () => null, json: async () => null } as any,
-      true,
-      undefined,
-      { add } as any,
-    );
-    const result = await callbacks.get('commit_job')!({ job_id: id });
-    expect(result.structuredContent.error).toBe('RESOLUTION_TARGET_MISMATCH');
-    expect(add).not.toHaveBeenCalled();
-    expect(getJob(id).commitState).toBe('none');
-  });
-});
-
-describe('provider dry-run capability safety', () => {
-  it('preserves dry-run preview without requiring a provider write capability', async () => {
-    const id = createJob(
-      'bulk_add_tracks',
-      {
-        phase: 'ready_to_commit',
-        provider: 'youtube',
-        connection_id: 'yt',
-        playlist_id: 'p',
-        dry_run: true,
-      },
-      [{}],
-    );
-    updateJobItem(getJobItems(id)[0].id, 'completed', { resolution: { uri: 'video1' } });
-    const assertSupported = vi.fn(() => {
-      throw new Error('no write capability');
-    });
-    const add = vi.fn();
-    const callbacks = new Map<string, (a: any) => Promise<any>>();
-    registerAdvanced(
-      { registerTool: (n: string, _c: any, cb: any) => callbacks.set(n, cb) },
-      { request: async () => null, json: async () => null } as any,
-      true,
-      undefined,
-      { assertSupported, add } as any,
-    );
-    const result = await callbacks.get('commit_job')!({ job_id: id });
-    expect(result.structuredContent).toMatchObject({
-      job_status: 'completed',
-      dry_run: true,
-      requested_count: 1,
-    });
-    expect(assertSupported).not.toHaveBeenCalled();
-    expect(add).not.toHaveBeenCalled();
-  });
-});
-
-describe('deferred provider provenance and read capability', () => {
-  it('does not reuse synchronous Spotify resolutions or cooldowns in a different provider job', async () => {
-    const { recordRateLimit } = await import('../src/db/state.js');
-    recordRateLimit('spotify', 'search', 600, 'busy', 'spotify-default');
-    const callbacks = new Map<string, (a: any) => Promise<any>>();
-    const gateway = {
-      assertSupported: () => ({ summary: { provider: 'youtube', connectionId: 'yt' } }),
-    };
-    const resolver = {
-      resolveMany: async () => [
-        { status: 'matched', uri: 'spotify:track:a' },
-        { status: 'waiting' },
-      ],
-      getLastBatchMetrics: () => ({}),
-      resolve: async () => null,
-      rememberTrack: async () => null,
-    };
-    registerAdvanced(
-      { registerTool: (n: string, _c: any, cb: any) => callbacks.set(n, cb) },
-      { request: async () => null, json: async () => null } as any,
-      true,
-      undefined,
-      gateway as any,
-      resolver,
-    );
-    const result = await callbacks.get('bulk_add_tracks')!({
-      playlist_id: 'p',
-      connection_id: 'yt',
-      tracks: [
-        { title: 'a', artist: 'a' },
-        { title: 'b', artist: 'b' },
-      ],
-      strict: true,
-      skip_existing: false,
-      dry_run: false,
-    });
-    const job = getJob(result.structuredContent.job_id);
-    expect(job).toMatchObject({ provider: 'youtube', connectionId: 'yt', status: 'waiting' });
-    expect(job.runAfter).toBeLessThanOrEqual(Date.now() + 1000);
-    expect(getJobItems(job.id).every((item) => item.status === 'pending')).toBe(true);
-  });
-  it('fails a dry-run skip-existing read capability before reservation without requiring writes', async () => {
-    const id = createJob(
-      'bulk_add_tracks',
-      {
-        phase: 'ready_to_commit',
-        provider: 'youtube',
-        connection_id: 'yt',
-        playlist_id: 'p',
-        dry_run: true,
-        skip_existing: true,
-      },
-      [{}],
-    );
-    updateJobItem(getJobItems(id)[0].id, 'completed', { resolution: { uri: 'video1' } });
-    const assertSupported = vi.fn();
-    const callbacks = new Map<string, (a: any) => Promise<any>>();
-    registerAdvanced(
-      { registerTool: (n: string, _c: any, cb: any) => callbacks.set(n, cb) },
-      { request: async () => null, json: async () => null } as any,
-      true,
-      undefined,
-      {
-        assertSupported,
-        resolveReadTarget: () => {
-          throw new Error('read unavailable');
-        },
-      } as any,
-    );
-    const result = await callbacks.get('commit_job')!({ job_id: id });
-    expect(result.structuredContent.error).toBe('CAPABILITY_UNAVAILABLE');
-    expect(getJob(id).commitState).toBe('none');
-    expect(assertSupported).not.toHaveBeenCalled();
   });
 });

@@ -6,7 +6,18 @@
 const HIDDEN =
   /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]|[\u{e0000}-\u{e007f}]/gu;
 const LIMIT = 2000;
-const FREE_TEXT = new Set(['name', 'title', 'description', 'displayName', 'owner', 'reason']);
+const FREE_TEXT = new Set([
+  'name',
+  'title',
+  'description',
+  'displayName',
+  'owner',
+  'reason',
+  'artist',
+  'album',
+  'label',
+  'note',
+]);
 
 export function sanitizeProviderText<T>(value: T, key = ''): T {
   if (typeof value === 'string') {

@@ -1,6 +1,6 @@
 {
   "name": "jamrelay",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Self-hosted provider-neutral MCP server for music automation across multiple providers.",
   "type": "module",
   "license": "AGPL-3.0-only",
@@ -14,7 +14,6 @@
     "start": "node dist/cli.js start",
     "test": "vitest run --maxWorkers=1",
     "db:migration:new": "node --import tsx scripts/create-migration.ts",
-    "deploy:vps": "node ./scripts/deploy.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src tests scripts",
     "format": "prettier --write src tests scripts examples docs .github eslint.config.js .prettierrc.json tsconfig.json package.json \"*.md\" \"*.yml\"",

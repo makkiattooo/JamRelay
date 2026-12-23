@@ -172,3 +172,25 @@ export function saveOperation(input: {
       input.connectionId ?? 'spotify-default',
     );
 }
+
+/** Saved versions of one playlist, newest first. */
+export function listSnapshots(playlistId: string, connectionId: string, limit = 20, offset = 0) {
+  const db = required();
+  const total = db
+    .prepare('SELECT COUNT(*) n FROM playlist_snapshots WHERE playlist_id=? AND connection_id=?')
+    .get(playlistId, connectionId) as { n: number };
+  const items = db
+    .prepare(
+      `SELECT id,track_count tracks,reason,created_at createdAt,
+       COALESCE(provider_snapshot_id,spotify_snapshot_id) revision FROM playlist_snapshots
+       WHERE playlist_id=? AND connection_id=? ORDER BY created_at DESC,rowid DESC LIMIT ? OFFSET ?`,
+    )
+    .all(playlistId, connectionId, limit, offset) as Array<{
+    id: string;
+    tracks: number;
+    reason: string | null;
+    createdAt: number;
+    revision: string | null;
+  }>;
+  return { total: total.n, items };
+}
