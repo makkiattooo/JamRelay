@@ -26,9 +26,9 @@ Zanim obraz zostanie opublikowany, zbuduj polecenie ze źródeł: `npm ci && npm
 
 ## Wydania bez podpisu
 
-2.0.0 i starsze nie mają podpisanego manifestu i tą drogą ich nie zainstalujesz. Zobacz [Przejście z 1.x](upgrading.md).
+2.0.0 i starsze nie mają podpisanego manifestu i tą drogą ich nie zainstalujesz. Zobacz [Przejście na nową wersję](upgrading.md).
 
-## Dla utrzymującego projekt
+## Dla utrzymującego projekt {#for-maintainers}
 
 Wypchnij tag `v<wersja>` zgodny z `package.json`. Workflow testuje, buduje obraz i paczkę i tworzy **szkic**. Na komputerze z kluczem:
 

@@ -2,12 +2,10 @@
 
 Require Node.js >=22.13 (22 LTS is used by Docker/CI), or Docker Desktop/Engine with Compose. The user operates the server and brings their own provider credentials; the free skill includes no hosted endpoint.
 
-## Verified development candidate path
-
-Before public distribution is approved, install from the official repository:
+## From source
 
 ```bash
-git clone --branch codex/jamrelay-work https://github.com/makkiattooo/JamRelay.git
+git clone https://github.com/makkiattooo/JamRelay.git
 cd JamRelay
 npm ci
 npm run build
@@ -16,27 +14,7 @@ node dist/cli.js connect provider spotify
 node dist/cli.js start
 ```
 
-In another terminal from the same checkout:
-
-```bash
-node dist/cli.js onboard
-```
-
-Alternatively, run `npm pack` and install the archive printed by npm with `npm install -g <archive>`. Then use `jamrelay` normally.
-
-## After public publication is confirmed
-
-Check both exact version and official repository metadata:
-
-```bash
-npm view jamrelay@2.0.1 version repository.url
-npm install -g jamrelay@2.0.1
-jamrelay setup
-jamrelay connect provider spotify
-jamrelay start
-```
-
-In another terminal run `jamrelay onboard`. Create an owner password during interactive setup. For an existing installation, stop the server and run `jamrelay owner password`; preserve private configuration, the recovery secret, encryption key and data. `setup --yes` is noninteractive and preserves legacy/recovery access; set a password interactively afterward.
+In another terminal from the same checkout run `node dist/cli.js onboard`. Create an owner password during interactive setup. For an existing installation, stop the server and run `jamrelay owner password`; preserve private configuration, the recovery secret, encryption key and data.
 
 ## Docker Compose
 
@@ -51,7 +29,7 @@ docker compose run --rm jamrelay onboard
 
 Set `JAMRELAY_PORT` in your host environment to change the published port. Use the exact host-facing MCP URL printed by the wizard. Compose probes the internal service separately; client configuration must use the host address. Persistent `/data` contains private configuration and encrypted credentials. Do not delete its volume during an upgrade.
 
-After an approved GHCR release exists, use `ghcr.io/makkiattooo/jamrelay:2.0.1` with a persistent `/data` volume. Do not assume an image exists before checking official publication.
+Released images are `ghcr.io/makkiattooo/jamrelay:<version>`, for example `2.1.0`, with a persistent `/data` volume.
 
 ## Connect a client
 
@@ -73,5 +51,3 @@ For ChatGPT and Claude Desktop remote Connectors, configure a public HTTPS endpo
 ## Authorize music separately
 
 Application credentials do not authorize a listener account. Sign in at `<YOUR_ORIGIN>/owner/login`, then open `<YOUR_ORIGIN>/auth/providers/spotify/start`, approve and complete Spotify OAuth. Register the exact callback printed by the wizard in Spotify's developer app. Authorize before granting the account to a new MCP client, or reconnect an existing client afterward. Start with reads, then explicitly grant playlist modifications/destructive operations only for a requested test playlist.
-
-SoundCloud and YouTube have equivalent provider start routes. Apple Music uses MusicKit, a private `.p8` key and a separate Music User Token through the owner-protected endpoint documented in the repository. Inside Docker the private key path must be accessible through a deliberate read-only mount. No provider has been live-verified merely because its credentials were saved.

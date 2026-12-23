@@ -1,6 +1,6 @@
 {
   "name": "jamrelay",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Connect Claude to your self-hosted JamRelay music MCP server.",
   "author": {
     "name": "JamRelay contributors"

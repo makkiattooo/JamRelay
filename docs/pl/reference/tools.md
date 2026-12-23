@@ -1,1263 +1,854 @@
 # Narzędzia MCP
 
-Wszystkie narzędzia, które serwer może udostępnić. Klient widzi tylko te, na które pozwala profil i jego uprawnienia. Narzędzia zmieniające dane domyślnie pokazują podgląd, jeśli mają `dry_run`. Opisy narzędzi są po angielsku, tak jak widzi je asystent AI.
+Wszystkie narzędzia, które serwer może udostępnić. Klient widzi tylko te, na które pozwala profil i jego uprawnienia. Narzędzia `plan_…` niczego nie zapisują; zaplanowaną zmianę wykonuje `apply_plan`. Opisy są po angielsku, tak jak widzi je asystent.
 
 ## Odczyt
 
-### build_session_queue
+### get_server_info
 
-Read-only deterministic queue plan from a playlist; never writes Spotify queue.
+JamRelay version, commit, database schema and which tool profile is active.
 
-Uprawnienie: `personalization.read`.
+Uprawnienie: `diagnostics.read`. W profilu `essential`.
 
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `playlist_id`             | string  | tak      |
-| `max_tracks`              | integer | nie      |
-| `target_duration_minutes` | number  | nie      |
-| `min_artist_gap`          | integer | nie      |
-| `seed`                    | integer | nie      |
-
-### chapterize_playlist
-
-Analyze the existing playlist order into deterministic narrative chapters. Read-only for Spotify.
-
-Uprawnienie: `playlist.read`.
-
-| Parametr                 | Typ                                             | Wymagany |
-| ------------------------ | ----------------------------------------------- | -------- |
-| `playlist_id`            | string                                          | tak      |
-| `style`                  | `narrative`, `balanced`, `energy`, `album_like` | nie      |
-| `target_chapter_minutes` | integer                                         | nie      |
-| `min_chapter_minutes`    | integer                                         | nie      |
-| `max_chapter_minutes`    | integer                                         | nie      |
-| `chapter_count`          | integer                                         | nie      |
-| `regenerate_titles`      | boolean                                         | nie      |
-| `save`                   | boolean                                         | nie      |
-
-### check_saved_tracks
-
-Return an exact input-to-saved mapping using current /me/library/contains.
-
-Uprawnienie: `library.read`.
-
-| Parametr                  | Typ            | Wymagany |
-| ------------------------- | -------------- | -------- |
-| `track_ids`               | list of string | tak      |
-| `connection_id`           | string         | nie      |
-| `provider`                | string         | nie      |
-| `preferred_connection_id` | string         | nie      |
-| `read_fallback`           | boolean        | nie      |
-
-### compare_playlists
-
-Read-only efficient URI, artist, album and duration comparison.
-
-Uprawnienie: `personalization.read`.
-
-| Parametr        | Typ    | Wymagany |
-| --------------- | ------ | -------- |
-| `playlist_id_a` | string | tak      |
-| `playlist_id_b` | string | tak      |
-
-### dry_run_playlist_operation
-
-Read-only planner for supported smart playlist operations; performs zero Spotify writes.
-
-Uprawnienie: `playlist.read`.
-
-| Parametr           | Typ                                                                                                          | Wymagany |
-| ------------------ | ------------------------------------------------------------------------------------------------------------ | -------- |
-| `playlist_id`      | string                                                                                                       | tak      |
-| `operation`        | `semantic_deduplicate`, `smart_shuffle`, `balance_artists`, `limit_artist_share`, `smart_insert`, `optimize` | tak      |
-| `max_artist_share` | number                                                                                                       | nie      |
-| `min_artist_gap`   | integer                                                                                                      | nie      |
-| `min_album_gap`    | integer                                                                                                      | nie      |
-| `seed`             | integer                                                                                                      | nie      |
-
-### estimate_operation_cost
-
-Read-only conservative Spotify API request estimate; no financial pricing.
-
-Uprawnienie: `playlist.read`.
-
-| Parametr      | Typ     | Wymagany |
-| ------------- | ------- | -------- |
-| `playlist_id` | string  | nie      |
-| `operation`   | string  | tak      |
-| `track_count` | integer | nie      |
-
-### export_playlist
-
-Export provider-neutral canonical playlist data without credentials or provider calls.
-
-Uprawnienie: `playlist.read`.
-
-| Parametr   | Typ                          | Wymagany |
-| ---------- | ---------------------------- | -------- |
-| `format`   | `json`, `csv`, `m3u8`, `txt` | tak      |
-| `playlist` | object                       | tak      |
-
-### find_playlist_by_name
-
-Find all current-user playlists matching a normalized name across all pages.
-
-Uprawnienie: `playlist.read`.
-
-| Parametr | Typ    | Wymagany |
-| -------- | ------ | -------- |
-| `name`   | string | tak      |
-
-### find_track_exact
-
-Resolve a track by deterministic title/artist/album/year scoring; returns matched, ambiguous, or unmatched.
-
-Uprawnienie: `library.read`.
-
-| Parametr | Typ     | Wymagany |
-| -------- | ------- | -------- |
-| `title`  | string  | tak      |
-| `artist` | string  | tak      |
-| `album`  | string  | nie      |
-| `year`   | integer | nie      |
-
-### get_artist
-
-Get a provider artist by ID, URI, or URL.
-
-Uprawnienie: `catalog.read`.
-
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `artist_id`               | string  | tak      |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-| `read_fallback`           | boolean | nie      |
-
-### get_capabilities
-
-Describe supported provider operations and explain unavailable capabilities.
-
-Uprawnienie: `diagnostics.read`. Dostępne także w profilu `essential`.
-
-| Parametr        | Typ    | Wymagany |
-| --------------- | ------ | -------- |
-| `provider`      | string | nie      |
-| `connection_id` | string | nie      |
+Bez parametrów.
 
 ### get_connections
 
-List compact provider connection summaries without credentials.
+Music accounts this client may use, whether they are signed in, and what each supports. Use when there are several accounts or a tool reports a missing capability.
 
-Uprawnienie: `diagnostics.read`. Dostępne także w profilu `essential`.
-
-Bez parametrów.
-
-### get_currently_playing
-
-Get the currently playing track or episode; 204 is returned as inactive playback.
-
-Uprawnienie: `playback.read`. Dostępne także w profilu `essential`.
-
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-| `read_fallback`           | boolean | nie      |
-
-### get_devices
-
-List Spotify Connect devices.
-
-Uprawnienie: `playback.read`.
+Uprawnienie: `diagnostics.read`. W profilu `essential`.
 
 Bez parametrów.
 
-### get_job_status
+### get_diagnostics
 
-Inspect a durable bulk job with bounded item pagination.
-
-Uprawnienie: `playlist.read`.
-
-| Parametr | Typ     | Wymagany |
-| -------- | ------- | -------- |
-| `job_id` | integer | tak      |
-| `offset` | integer | nie      |
-| `limit`  | integer | nie      |
-
-### get_my_playlists
-
-List compact playlists; all=true fetches all pages up to the server safety cap.
-
-Uprawnienie: `playlist.read`. Dostępne także w profilu `essential`.
-
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `limit`                   | integer | nie      |
-| `offset`                  | integer | nie      |
-| `all`                     | boolean | nie      |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-| `read_fallback`           | boolean | nie      |
-
-### get_playback_state
-
-Get playback state and normalize either a track or episode item.
-
-Uprawnienie: `playback.read`. Dostępne także w profilu `essential`.
-
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-| `read_fallback`           | boolean | nie      |
-
-### get_playlist
-
-Get playlist metadata.
-
-Uprawnienie: `playlist.read`. Dostępne także w profilu `essential`.
-
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `playlist_id`             | string  | tak      |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-| `read_fallback`           | boolean | nie      |
-
-### get_playlist_chapters
-
-Read the latest saved chapter set and report whether the playlist order has changed.
-
-Uprawnienie: `playlist.read`.
-
-| Parametr         | Typ    | Wymagany |
-| ---------------- | ------ | -------- |
-| `playlist_id`    | string | nie      |
-| `chapter_set_id` | string | nie      |
-
-### get_playlist_stats
-
-Fetches all playlist items and computes local aggregates.
-
-Uprawnienie: `playlist.read`.
-
-| Parametr      | Typ    | Wymagany |
-| ------------- | ------ | -------- |
-| `playlist_id` | string | tak      |
-
-### get_playlist_tracks
-
-Read normalized playlist items using current /items; maximum page size is 50.
-
-Uprawnienie: `playlist.read`. Dostępne także w profilu `essential`.
-
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `playlist_id`             | string  | tak      |
-| `limit`                   | integer | nie      |
-| `offset`                  | integer | nie      |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-| `read_fallback`           | boolean | nie      |
-
-### get_rate_limit_status
-
-Inspect persisted provider rate-limit scopes.
+State of the listening history sync, rate limits, background jobs and recent provider errors. Use when something fails or personal results look empty.
 
 Uprawnienie: `diagnostics.read`.
 
-| Parametr        | Typ    | Wymagany |
-| --------------- | ------ | -------- |
-| `provider`      | string | nie      |
-| `scope`         | string | nie      |
-| `connection_id` | string | nie      |
+| Parametr | Typ     | Znaczenie                             |
+| -------- | ------- | ------------------------------------- |
+| `errors` | integer | Recent errors to list. domyślnie: `5` |
 
-### get_recent_api_errors
+### search
 
-Inspect bounded, normalized API error history.
+Search tracks, albums, artists or playlists. Use for browsing and discovery; to turn known titles into exact tracks use resolve_tracks.
 
-Uprawnienie: `diagnostics.read`.
+Uprawnienie: `catalog.read`. W profilu `essential`.
 
-| Parametr          | Typ     | Wymagany |
-| ----------------- | ------- | -------- |
-| `limit`           | integer | nie      |
-| `provider`        | string  | nie      |
-| `status_code`     | integer | nie      |
-| `unresolved_only` | boolean | nie      |
-| `connection_id`   | string  | nie      |
+| Parametr        | Typ                                           | Znaczenie                                                        |
+| --------------- | --------------------------------------------- | ---------------------------------------------------------------- |
+| `query`         | string                                        | Free text; optional when a filter is given                       |
+| `types`         | lista: `track`, `album`, `artist`, `playlist` | domyślnie: `[track]`                                             |
+| `artist`        | string                                        |                                                                  |
+| `album`         | string                                        |                                                                  |
+| `year`          | string                                        | 1994 or 1990-1999                                                |
+| `genre`         | string                                        |                                                                  |
+| `limit`         | integer                                       | Per type. domyślnie: `10`                                        |
+| `offset`        | integer                                       | domyślnie: `0`                                                   |
+| `detail`        | `compact`, `full`                             | domyślnie: `compact`                                             |
+| `connection_id` | string                                        | Account from get_connections; only needed when there are several |
 
-### get_recently_played
+### resolve_tracks
 
-Read recent history; before and after cannot be combined.
+Turn titles and artists into exact track URIs, with confidence and reasons. Never guesses: unclear cases come back as "ambiguous" with alternatives. Prefers the original recording unless version says otherwise. Changes nothing.
 
-Uprawnienie: `library.read`.
+Uprawnienie: `catalog.read`. W profilu `essential`.
 
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `limit`                   | integer | nie      |
-| `before`                  | integer | nie      |
-| `after`                   | integer | nie      |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-| `read_fallback`           | boolean | nie      |
+| Parametr        | Typ                                                                                                                                                                                                                                                                                                | Znaczenie                                                            |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `tracks`        | lista: `title`: string; `artist`: string; `album`: string; `year`: integer; `isrc`: string; `duration_ms`: integer; `version`: `original`, `live`, `acoustic`, `remix`, `instrumental`, `demo`, `radio_edit`, `extended`, `sped_up`, `slowed`, `cover`, `rerecorded`, `remaster`, `deluxe`, `mono` | **wymagany**                                                         |
+| `fresh`         | boolean                                                                                                                                                                                                                                                                                            | Search again instead of using remembered answers. domyślnie: `false` |
+| `connection_id` | string                                                                                                                                                                                                                                                                                             | Account from get_connections; only needed when there are several     |
 
-### get_saved_tracks
+### get_catalog_items
 
-Read saved tracks with pagination.
-
-Uprawnienie: `library.read`.
-
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `limit`                   | integer | nie      |
-| `offset`                  | integer | nie      |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-| `read_fallback`           | boolean | nie      |
-
-### get_server_info
-
-JamRelay version, supported MCP revisions, active tool profile and this client's capabilities.
-
-Uprawnienie: `diagnostics.read`. Dostępne także w profilu `essential`.
-
-Bez parametrów.
-
-### get_state_diagnostics
-
-Return authenticated, bounded State DB health counters.
-
-Uprawnienie: `diagnostics.read`.
-
-| Parametr        | Typ    | Wymagany |
-| --------------- | ------ | -------- |
-| `provider`      | string | nie      |
-| `connection_id` | string | nie      |
-
-### get_top_artists
-
-Read personalized top Spotify items; Spotify maximum is 50.
-
-Uprawnienie: `library.read`.
-
-| Parametr                  | Typ                                      | Wymagany |
-| ------------------------- | ---------------------------------------- | -------- |
-| `time_range`              | `short_term`, `medium_term`, `long_term` | nie      |
-| `limit`                   | integer                                  | nie      |
-| `offset`                  | integer                                  | nie      |
-| `connection_id`           | string                                   | nie      |
-| `provider`                | string                                   | nie      |
-| `preferred_connection_id` | string                                   | nie      |
-| `read_fallback`           | boolean                                  | nie      |
-
-### get_top_tracks
-
-Read personalized top Spotify items; Spotify maximum is 50.
-
-Uprawnienie: `library.read`.
-
-| Parametr                  | Typ                                      | Wymagany |
-| ------------------------- | ---------------------------------------- | -------- |
-| `time_range`              | `short_term`, `medium_term`, `long_term` | nie      |
-| `limit`                   | integer                                  | nie      |
-| `offset`                  | integer                                  | nie      |
-| `connection_id`           | string                                   | nie      |
-| `provider`                | string                                   | nie      |
-| `preferred_connection_id` | string                                   | nie      |
-| `read_fallback`           | boolean                                  | nie      |
-
-### get_track
-
-Get a provider track by ID, URI, or URL.
-
-Uprawnienie: `catalog.read`. Dostępne także w profilu `essential`.
-
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `track_id`                | string  | tak      |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-| `read_fallback`           | boolean | nie      |
-
-### list_jobs
-
-List bounded durable job summaries.
-
-Uprawnienie: `playlist.read`.
-
-| Parametr | Typ     | Wymagany |
-| -------- | ------- | -------- |
-| `offset` | integer | nie      |
-| `limit`  | integer | nie      |
-
-### plan_playlist_transfer
-
-Create an explainable cross-provider transfer plan. Dry-run only; performs zero destination writes.
-
-Uprawnienie: `transfer.plan`.
-
-| Parametr                    | Typ     | Wymagany |
-| --------------------------- | ------- | -------- |
-| `source_connection_id`      | string  | tak      |
-| `source_playlist_id`        | string  | tak      |
-| `destination_connection_id` | string  | tak      |
-| `destination_provider`      | string  | nie      |
-| `start_position`            | integer | nie      |
-| `max_tracks`                | integer | nie      |
-
-### playlist_diff
-
-Read-only linear diff between a playlist and a durable snapshot.
-
-Uprawnienie: `playlist.read`.
-
-| Parametr      | Typ    | Wymagany |
-| ------------- | ------ | -------- |
-| `playlist_id` | string | tak      |
-| `snapshot_id` | string | tak      |
-
-### playlist_health_report
-
-Read-only deterministic playlist health analysis; never mutates a provider.
-
-Uprawnienie: `playlist.read`.
-
-| Parametr      | Typ    | Wymagany |
-| ------------- | ------ | -------- |
-| `playlist_id` | string | tak      |
-
-### playlist_rules_engine
-
-Read-only deterministic rule evaluation; never mutates Spotify.
-
-Uprawnienie: `playlist.read`.
-
-| Parametr      | Typ            | Wymagany |
-| ------------- | -------------- | -------- |
-| `playlist_id` | string         | tak      |
-| `rules`       | list of object | tak      |
-| `dry_run`     | boolean        | nie      |
-
-### preview_playlist_import
-
-Parse and validate provider-neutral playlist data. This operation never writes to a provider.
-
-Uprawnienie: `playlist.read`.
-
-| Parametr  | Typ                          | Wymagany |
-| --------- | ---------------------------- | -------- |
-| `format`  | `json`, `csv`, `m3u8`, `txt` | tak      |
-| `content` | string                       | tak      |
-
-### rank_playlist_tracks
-
-Read-only explainable local affinity/freshness ranking; no Spotify popularity fallback.
-
-Uprawnienie: `personalization.read`.
-
-| Parametr       | Typ                                                        | Wymagany |
-| -------------- | ---------------------------------------------------------- | -------- |
-| `playlist_id`  | string                                                     | tak      |
-| `ranking_mode` | `affinity`, `freshness`, `rediscovery`, `recent_frequency` | nie      |
-
-### search_albums
-
-Search the selected provider catalog with current pagination.
+Details for known tracks, albums or artists by URI or link, up to 100 at once and mixed. Set include_tracks to list the tracks of albums.
 
 Uprawnienie: `catalog.read`.
 
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `query`                   | string  | tak      |
-| `limit`                   | integer | nie      |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-| `read_fallback`           | boolean | nie      |
+| Parametr         | Typ           | Znaczenie                                                        |
+| ---------------- | ------------- | ---------------------------------------------------------------- |
+| `uris`           | lista: string | **wymagany**. spotify:track:…, album or artist                   |
+| `include_tracks` | boolean       | Albums only, up to 20 albums. domyślnie: `false`                 |
+| `connection_id`  | string        | Account from get_connections; only needed when there are several |
 
-### search_artists
+### get_discography
 
-Search the selected provider catalog with current pagination.
+All releases of an artist, newest first, sorted into album, ep, single, compilation and appears_on. By default one edition per release: deluxe and remastered variants are folded into the original.
 
 Uprawnienie: `catalog.read`.
 
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `query`                   | string  | tak      |
-| `limit`                   | integer | nie      |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-| `read_fallback`           | boolean | nie      |
+| Parametr        | Typ                                                         | Znaczenie                                                        |
+| --------------- | ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| `artist`        | string                                                      | **wymagany**. Name, URI or ID                                    |
+| `types`         | lista: `album`, `ep`, `single`, `compilation`, `appears_on` | domyślnie: `[album,ep,single]`                                   |
+| `all_editions`  | boolean                                                     | List deluxe, live, remaster separately. domyślnie: `false`       |
+| `limit`         | integer                                                     | domyślnie: `50`                                                  |
+| `offset`        | integer                                                     | domyślnie: `0`                                                   |
+| `fresh`         | boolean                                                     | Skip the one-day cache. domyślnie: `false`                       |
+| `connection_id` | string                                                      | Account from get_connections; only needed when there are several |
 
-### search_tracks
+### check_collection
 
-Search the selected provider catalog with current pagination.
+What is missing from a collection of an artist: which unique recordings, and which releases are incomplete. Compares with saved tracks and albums, or with given playlists. A song owned from the album also counts for its single.
 
-Uprawnienie: `catalog.read`. Dostępne także w profilu `essential`.
+Uprawnienie: `library.read`.
 
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `query`                   | string  | tak      |
-| `limit`                   | integer | nie      |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-| `read_fallback`           | boolean | nie      |
+| Parametr           | Typ                                                                                                                                                            | Znaczenie                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `artist`           | string                                                                                                                                                         | **wymagany**. Name, URI or ID                                    |
+| `playlist_ids`     | lista: string                                                                                                                                                  | Compare with these instead of the library                        |
+| `types`            | lista: `album`, `ep`, `single`, `compilation`, `appears_on`                                                                                                    | domyślnie: `[album,ep,single]`                                   |
+| `all_editions`     | boolean                                                                                                                                                        | domyślnie: `false`                                               |
+| `exclude_versions` | lista: `live`, `acoustic`, `remix`, `instrumental`, `demo`, `radio_edit`, `extended`, `sped_up`, `slowed`, `cover`, `rerecorded`, `remaster`, `deluxe`, `mono` |                                                                  |
+| `limit`            | integer                                                                                                                                                        | Missing tracks and releases to list. domyślnie: `50`             |
+| `offset`           | integer                                                                                                                                                        | domyślnie: `0`                                                   |
+| `connection_id`    | string                                                                                                                                                         | Account from get_connections; only needed when there are several |
 
-### session_history
+### get_playback
 
-Read locally observed playback history with provenance; does not claim complete Spotify history.
+Current track, progress, device, shuffle and repeat. Add devices or queue to include when needed.
+
+Uprawnienie: `playback.read`. W profilu `essential`.
+
+| Parametr        | Typ                       | Znaczenie                                                        |
+| --------------- | ------------------------- | ---------------------------------------------------------------- |
+| `include`       | lista: `devices`, `queue` | domyślnie: `[]`                                                  |
+| `connection_id` | string                    | Account from get_connections; only needed when there are several |
+
+### get_library
+
+Saved tracks, saved albums or followed artists of the user, newest first.
+
+Uprawnienie: `library.read`.
+
+| Parametr        | Typ                           | Znaczenie                                                        |
+| --------------- | ----------------------------- | ---------------------------------------------------------------- |
+| `type`          | `tracks`, `albums`, `artists` | **wymagany**                                                     |
+| `limit`         | integer                       | domyślnie: `50`                                                  |
+| `offset`        | integer                       | domyślnie: `0`                                                   |
+| `detail`        | `compact`, `full`             | domyślnie: `compact`                                             |
+| `connection_id` | string                        | Account from get_connections; only needed when there are several |
+
+### check_library
+
+Whether tracks, albums or artists are saved or followed by the user.
+
+Uprawnienie: `library.read`.
+
+| Parametr        | Typ           | Znaczenie                                                        |
+| --------------- | ------------- | ---------------------------------------------------------------- |
+| `uris`          | lista: string | **wymagany**                                                     |
+| `connection_id` | string        | Account from get_connections; only needed when there are several |
+
+### get_listening_history
+
+Plays recorded by JamRelay, as a list or as most played tracks, artists or albums. Spotify only hands out the last 50 plays, so history grows from the day JamRelay was installed; coverage says what is recorded. Skips are not known.
+
+Uprawnienie: `library.read`.
+
+| Parametr        | Typ                                | Znaczenie                                                        |
+| --------------- | ---------------------------------- | ---------------------------------------------------------------- |
+| `group_by`      | `none`, `track`, `artist`, `album` | domyślnie: `none`                                                |
+| `days`          | integer                            | Only the last days                                               |
+| `artist`        | string                             | Name contains                                                    |
+| `track`         | string                             | URI, or title contains                                           |
+| `limit`         | integer                            | domyślnie: `20`                                                  |
+| `offset`        | integer                            | domyślnie: `0`                                                   |
+| `connection_id` | string                             | Account from get_connections; only needed when there are several |
+
+### get_top_items
+
+The favourites as Spotify calculates them: short is about 4 weeks, medium 6 months, long a year.
+
+Uprawnienie: `library.read`.
+
+| Parametr        | Typ                       | Znaczenie                                                        |
+| --------------- | ------------------------- | ---------------------------------------------------------------- |
+| `type`          | `tracks`, `artists`       | domyślnie: `tracks`                                              |
+| `range`         | `short`, `medium`, `long` | domyślnie: `medium`                                              |
+| `limit`         | integer                   | domyślnie: `20`                                                  |
+| `offset`        | integer                   | domyślnie: `0`                                                   |
+| `connection_id` | string                    | Account from get_connections; only needed when there are several |
+
+### get_taste_profile
+
+What JamRelay knows about the taste of the user: favourite artists with scores, which data it rests on, and stated preferences. Pass explain to see why given tracks score as they do.
 
 Uprawnienie: `personalization.read`.
 
-| Parametr | Typ     | Wymagany |
-| -------- | ------- | -------- |
-| `since`  | integer | nie      |
-| `until`  | integer | nie      |
-| `limit`  | integer | nie      |
-| `artist` | string  | nie      |
-| `track`  | string  | nie      |
-| `source` | string  | nie      |
+| Parametr        | Typ           | Znaczenie                                                        |
+| --------------- | ------------- | ---------------------------------------------------------------- |
+| `artists`       | integer       | Favourite artists to list. domyślnie: `20`                       |
+| `explain`       | lista: string | Track URIs to score                                              |
+| `refresh`       | boolean       | Read everything again first; slow. domyślnie: `false`            |
+| `connection_id` | string        | Account from get_connections; only needed when there are several |
 
 ### smart_next
 
-Selects from a supplied playlist using local evidence; does not start playback.
+One track that fits what is playing now, with the reason. Uses the current session, taste, history and which artists the user combines in own playlists; skips what was played recently or is queued. Changes nothing: play it with add_to_queue.
 
-Uprawnienie: `personalization.read`.
+Uprawnienie: `personalization.read`. W profilu `essential`.
 
-| Parametr         | Typ     | Wymagany |
-| ---------------- | ------- | -------- |
-| `playlist_id`    | string  | tak      |
-| `min_artist_gap` | integer | nie      |
-| `seed`           | integer | nie      |
+| Parametr            | Typ               | Znaczenie                                                        |
+| ------------------- | ----------------- | ---------------------------------------------------------------- |
+| `from`              | [Source](#source) | Pick from this instead of everything known                       |
+| `alternatives`      | integer           | domyślnie: `0`                                                   |
+| `avoid_played_days` | number            | domyślnie: `1`                                                   |
+| `connection_id`     | string            | Account from get_connections; only needed when there are several |
 
-### split_playlist_balanced
+### list_playlists
 
-Preview deterministic sequential or round-robin groups. Preview only; no playlists are created.
+Playlists of the user with their IDs. Use query to find one by name; start here when the user names a playlist.
+
+Uprawnienie: `playlist.read`. W profilu `essential`.
+
+| Parametr        | Typ               | Znaczenie                                                        |
+| --------------- | ----------------- | ---------------------------------------------------------------- |
+| `query`         | string            | Name contains                                                    |
+| `owned_only`    | boolean           | Leave out followed playlists. domyślnie: `false`                 |
+| `limit`         | integer           | domyślnie: `50`                                                  |
+| `offset`        | integer           | domyślnie: `0`                                                   |
+| `detail`        | `compact`, `full` | domyślnie: `compact`                                             |
+| `connection_id` | string            | Account from get_connections; only needed when there are several |
+
+### get_playlist
+
+Name, size and tracks of a playlist, with positions in order starting at offset. detail full adds album, length, release date, ISRC and versions.
+
+Uprawnienie: `playlist.read`. W profilu `essential`.
+
+| Parametr        | Typ               | Znaczenie                                                        |
+| --------------- | ----------------- | ---------------------------------------------------------------- |
+| `playlist_id`   | string            | **wymagany**. Playlist ID, URI or link                           |
+| `limit`         | integer           | 0 for details only. domyślnie: `100`                             |
+| `offset`        | integer           | domyślnie: `0`                                                   |
+| `detail`        | `compact`, `full` | domyślnie: `compact`                                             |
+| `connection_id` | string            | Account from get_connections; only needed when there are several |
+
+### analyze_playlist
+
+Facts about a playlist: length, artists, duplicates, repeats that are too close. Sections add detail: duplicates, spacing, versions (live, remix…), taste (how well it fits the user).
 
 Uprawnienie: `playlist.read`.
 
-| Parametr                  | Typ                         | Wymagany |
-| ------------------------- | --------------------------- | -------- |
-| `playlist_id`             | string                      | tak      |
-| `parts`                   | integer                     | nie      |
-| `max_tracks_per_playlist` | integer                     | nie      |
-| `strategy`                | `sequential`, `round_robin` | nie      |
-| `dry_run`                 | boolean                     | nie      |
-| `output_name_template`    | string                      | nie      |
+| Parametr        | Typ                                                 | Znaczenie                                                        |
+| --------------- | --------------------------------------------------- | ---------------------------------------------------------------- |
+| `playlist_id`   | string                                              | **wymagany**. Playlist ID, URI or link                           |
+| `sections`      | lista: `duplicates`, `spacing`, `versions`, `taste` | domyślnie: `[]`                                                  |
+| `artist_gap`    | integer                                             | Tracks between repeats. domyślnie: `1`                           |
+| `limit`         | integer                                             | Entries per section. domyślnie: `20`                             |
+| `connection_id` | string                                              | Account from get_connections; only needed when there are several |
 
-### verify_playlist_integrity
+### compare_playlists
 
-Read-only verification of playlist readability, count, content and optional snapshot state.
+What two playlists share and where they differ. Either side can also be a saved version (snap_…), which shows what changed since.
 
 Uprawnienie: `playlist.read`.
 
-| Parametr               | Typ    | Wymagany |
-| ---------------------- | ------ | -------- |
-| `playlist_id`          | string | tak      |
-| `expected_snapshot_id` | string | nie      |
-| `operation_plan_id`    | string | nie      |
+| Parametr        | Typ                  | Znaczenie                                                                              |
+| --------------- | -------------------- | -------------------------------------------------------------------------------------- |
+| `a`             | string               | **wymagany**. Playlist or version ID                                                   |
+| `b`             | string               | **wymagany**. Playlist or version ID                                                   |
+| `match`         | `exact`, `recording` | recording: the same performance on another release counts as equal. domyślnie: `exact` |
+| `limit`         | integer              | Tracks per list. domyślnie: `25`                                                       |
+| `connection_id` | string               | Account from get_connections; only needed when there are several                       |
+
+### plan_playlist_edit
+
+Preview any change to the tracks of a playlist: dedupe, remove, keep, limit, sort, shuffle, space, move, add, set, trim, extend, refresh. Operations run in the given order and later ones win, so sort before space. Returns a plan_id with the exact changes and any constraint that cannot be met. Nothing is written until apply_plan.
+
+Uprawnienie: `playlist.read`. W profilu `essential`.
+
+| Parametr        | Typ                                                      | Znaczenie                                                        |
+| --------------- | -------------------------------------------------------- | ---------------------------------------------------------------- |
+| `playlist_id`   | string                                                   | **wymagany**. Playlist ID, URI or link                           |
+| `operations`    | lista: [Operacje na playliście](#operations)             |                                                                  |
+| `recipe`        | string                                                   | Saved recipe name instead of operations                          |
+| `seed`          | integer                                                  | Repeat a random result                                           |
+| `copy_to`       | `name`: string; `description`: string; `public`: boolean | Write the result to a new playlist instead                       |
+| `allow_empty`   | boolean                                                  | domyślnie: `false`                                               |
+| `connection_id` | string                                                   | Account from get_connections; only needed when there are several |
+
+### plan_playlist_build
+
+Compose a playlist from sources such as favourite artists, top or saved tracks, albums, playlists or history, with length, share of new music, limits per artist, exclusions and order. Presets: daily_mix, favorites, discovery, rediscover, deep_cuts, new_releases. Give name for a new playlist, or playlist_id to replace or extend one. Returns a plan_id; nothing is written until apply_plan.
+
+Uprawnienie: `playlist.read`. W profilu `essential`.
+
+| Parametr            | Typ                                                                                                                                                            | Znaczenie                                                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `preset`            | `daily_mix`, `favorites`, `discovery`, `rediscover`, `deep_cuts`, `new_releases`                                                                               | Starting point; explicit parameters win                          |
+| `sources`           | lista: [Source](#source)                                                                                                                                       |                                                                  |
+| `minutes`           | number                                                                                                                                                         |                                                                  |
+| `tracks`            | integer                                                                                                                                                        | Omit both to take everything                                     |
+| `discovery_share`   | number                                                                                                                                                         | Part of tracks you have no record of; the rest is familiar       |
+| `exclude`           | [Where](#where)                                                                                                                                                |                                                                  |
+| `exclude_versions`  | lista: `live`, `acoustic`, `remix`, `instrumental`, `demo`, `radio_edit`, `extended`, `sped_up`, `slowed`, `cover`, `rerecorded`, `remaster`, `deluxe`, `mono` |                                                                  |
+| `exclude_playlists` | lista: string                                                                                                                                                  |                                                                  |
+| `avoid_played_days` | integer                                                                                                                                                        |                                                                  |
+| `max_per_artist`    | integer                                                                                                                                                        |                                                                  |
+| `max_per_album`     | integer                                                                                                                                                        |                                                                  |
+| `artist_gap`        | integer                                                                                                                                                        |                                                                  |
+| `dedupe`            | `exact`, `recording`, `song`                                                                                                                                   |                                                                  |
+| `rank`              | `affinity`, `source`                                                                                                                                           | What gets picked first: best liked, or source order              |
+| `order`             | `picked`, `mixed`, `source`, `release_date`                                                                                                                    |                                                                  |
+| `variety`           | number                                                                                                                                                         | 0 always picks the same best tracks; higher varies with the seed |
+| `seed`              | integer                                                                                                                                                        |                                                                  |
+| `name`              | string                                                                                                                                                         |                                                                  |
+| `description`       | string                                                                                                                                                         |                                                                  |
+| `public`            | boolean                                                                                                                                                        |                                                                  |
+| `playlist_id`       | string                                                                                                                                                         | Playlist ID, URI or link                                         |
+| `mode`              | `replace`, `append`                                                                                                                                            | With playlist_id; default append                                 |
+| `connection_id`     | string                                                                                                                                                         | Account from get_connections; only needed when there are several |
+
+### plan_playlist_split
+
+Divide a playlist into new playlists, one per name. balanced gives parts of equal length with artists spread out; order cuts it into consecutive parts. The original stays. Returns one plan per part for apply_plan.
+
+Uprawnienie: `playlist.read`.
+
+| Parametr        | Typ                 | Znaczenie                                                        |
+| --------------- | ------------------- | ---------------------------------------------------------------- |
+| `playlist_id`   | string              | **wymagany**. Playlist ID, URI or link                           |
+| `names`         | lista: string       | **wymagany**                                                     |
+| `by`            | `balanced`, `order` | domyślnie: `balanced`                                            |
+| `public`        | boolean             | domyślnie: `false`                                               |
+| `connection_id` | string              | Account from get_connections; only needed when there are several |
+
+### get_playlist_versions
+
+Saved versions of a playlist, newest first. JamRelay saves one before and after each of its changes. Also says whether the playlist was changed elsewhere since.
+
+Uprawnienie: `playlist.read`.
+
+| Parametr        | Typ     | Znaczenie                                                        |
+| --------------- | ------- | ---------------------------------------------------------------- |
+| `playlist_id`   | string  | **wymagany**. Playlist ID, URI or link                           |
+| `limit`         | integer | domyślnie: `20`                                                  |
+| `offset`        | integer | domyślnie: `0`                                                   |
+| `connection_id` | string  | Account from get_connections; only needed when there are several |
+
+### plan_playlist_restore
+
+Preview going back to a saved version. Without version_id it undoes the last change made by JamRelay. Returns a plan_id; nothing is written until apply_plan.
+
+Uprawnienie: `playlist.read`. W profilu `essential`.
+
+| Parametr        | Typ    | Znaczenie                                                        |
+| --------------- | ------ | ---------------------------------------------------------------- |
+| `playlist_id`   | string | **wymagany**. Playlist ID, URI or link                           |
+| `version_id`    | string |                                                                  |
+| `connection_id` | string | Account from get_connections; only needed when there are several |
+
+### plan_playlist_transfer
+
+Match the tracks of a playlist in another connected account or service. Reports exact, likely, unclear and missing tracks; only exact and likely ones are used. Returns a plan_id for apply_plan.
+
+Uprawnienie: `transfer.plan`.
+
+| Parametr         | Typ                     | Znaczenie                                                      |
+| ---------------- | ----------------------- | -------------------------------------------------------------- |
+| `playlist_id`    | string                  | **wymagany**. Playlist ID, URI or link                         |
+| `from`           | string                  | **wymagany**. connection_id of the source                      |
+| `to`             | string                  | **wymagany**. connection_id of the destination                 |
+| `name`           | string                  | Create this playlist there                                     |
+| `public`         | boolean                 | With name                                                      |
+| `to_playlist_id` | string                  | Or change this playlist there                                  |
+| `mode`           | `add_missing`, `mirror` | With to_playlist_id. mirror also removes what the source lacks |
+
+### export_playlist
+
+A playlist as text in JSON, CSV, M3U8 or tab-separated text, to keep or move.
+
+Uprawnienie: `playlist.read`.
+
+| Parametr        | Typ                          | Znaczenie                                                        |
+| --------------- | ---------------------------- | ---------------------------------------------------------------- |
+| `playlist_id`   | string                       | **wymagany**. Playlist ID, URI or link                           |
+| `format`        | `json`, `csv`, `m3u8`, `txt` | domyślnie: `json`                                                |
+| `limit`         | integer                      | domyślnie: `500`                                                 |
+| `offset`        | integer                      | domyślnie: `0`                                                   |
+| `connection_id` | string                       | Account from get_connections; only needed when there are several |
+
+### chapterize_playlist
+
+Find natural breaks in a long playlist and store them as chapters that can be played one by one. The playlist itself does not change.
+
+Uprawnienie: `playlist.read`.
+
+| Parametr          | Typ                 | Znaczenie                                                                        |
+| ----------------- | ------------------- | -------------------------------------------------------------------------------- |
+| `playlist_id`     | string              | **wymagany**. Playlist ID, URI or link                                           |
+| `chapter_minutes` | number              | Target length, default 60                                                        |
+| `chapters`        | integer             | Exact number instead                                                             |
+| `breaks`          | `balanced`, `music` | Prefer equal length, or places where artist and album change. domyślnie: `music` |
+| `connection_id`   | string              | Account from get_connections; only needed when there are several                 |
+
+### get_playlist_chapters
+
+The stored chapters of a playlist, and whether the playlist changed since.
+
+Uprawnienie: `playlist.read`.
+
+| Parametr        | Typ    | Znaczenie                                                        |
+| --------------- | ------ | ---------------------------------------------------------------- |
+| `playlist_id`   | string | **wymagany**. Playlist ID, URI or link                           |
+| `connection_id` | string | Account from get_connections; only needed when there are several |
+
+### get_operation
+
+Progress and result of a plan or background job by its ID. Without an ID: the latest ones.
+
+Uprawnienie: `playlist.read`. W profilu `essential`.
+
+| Parametr       | Typ     | Znaczenie       |
+| -------------- | ------- | --------------- |
+| `operation_id` | string  | plan_… or job_… |
+| `limit`        | integer | domyślnie: `10` |
 
 ## Zmiany
 
-### add_tracks_by_search
+### remember_track
 
-Resolve every search entry before writing; strict mode blocks all writes if any is ambiguous or unmatched.
+Store which track a title and artist mean, after the user picked one. resolve_tracks and adding by title use it from then on. Refused when the track has a different title or artist.
 
-Uprawnienie: `playlist.write`.
+Uprawnienie: `library.write`.
 
-| Parametr        | Typ            | Wymagany |
-| --------------- | -------------- | -------- |
-| `playlist_id`   | string         | tak      |
-| `tracks`        | list of object | tak      |
-| `strict`        | boolean        | nie      |
-| `dry_run`       | boolean        | nie      |
-| `skip_existing` | boolean        | nie      |
+| Parametr        | Typ    | Znaczenie                                                        |
+| --------------- | ------ | ---------------------------------------------------------------- |
+| `track`         | string | **wymagany**. Track URI or ID                                    |
+| `title`         | string | **wymagany**                                                     |
+| `artist`        | string | **wymagany**                                                     |
+| `album`         | string |                                                                  |
+| `connection_id` | string | Account from get_connections; only needed when there are several |
 
-### add_tracks_to_playlist
+### control_playback
 
-Add tracks sequentially in chunks of at most 100 using /items.
+Play, pause, next, previous, seek, volume, shuffle, repeat, or transfer to another device. play without uris or context_uri resumes. Needs Spotify Premium and an active device.
 
-Uprawnienie: `playlist.write`. Dostępne także w profilu `essential`.
+Uprawnienie: `playback.control`. W profilu `essential`.
 
-| Parametr                  | Typ            | Wymagany |
-| ------------------------- | -------------- | -------- |
-| `playlist_id`             | string         | tak      |
-| `track_ids`               | list of string | tak      |
-| `connection_id`           | string         | nie      |
-| `provider`                | string         | nie      |
-| `preferred_connection_id` | string         | nie      |
+| Parametr         | Typ                                                                                    | Znaczenie                                                        |
+| ---------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `action`         | `play`, `pause`, `next`, `previous`, `seek`, `volume`, `shuffle`, `repeat`, `transfer` | **wymagany**                                                     |
+| `uris`           | lista: string                                                                          | play: tracks to play                                             |
+| `context_uri`    | string                                                                                 | play: playlist, album or artist URI                              |
+| `start_at`       | integer                                                                                | play: index in uris or context                                   |
+| `position_ms`    | integer                                                                                | seek, play                                                       |
+| `volume_percent` | integer                                                                                |                                                                  |
+| `shuffle`        | boolean                                                                                |                                                                  |
+| `repeat`         | `off`, `track`, `context`                                                              |                                                                  |
+| `start_playing`  | boolean                                                                                | transfer                                                         |
+| `device_id`      | string                                                                                 | From get_playback include devices                                |
+| `connection_id`  | string                                                                                 | Account from get_connections; only needed when there are several |
 
-### archive_playlist
+### add_to_queue
 
-Persist an immutable local snapshot/version; no provider mutation.
+Add up to 20 tracks to the end of the playback queue, in order. Spotify has no way to remove or reorder queued tracks. Needs Premium and an active device.
 
-Uprawnienie: `playlist.write`.
+Uprawnienie: `playback.control`. W profilu `essential`.
 
-| Parametr      | Typ    | Wymagany |
-| ------------- | ------ | -------- |
-| `playlist_id` | string | tak      |
-| `label`       | string | nie      |
+| Parametr        | Typ           | Znaczenie                                                        |
+| --------------- | ------------- | ---------------------------------------------------------------- |
+| `uris`          | lista: string | **wymagany**                                                     |
+| `device_id`     | string        | From get_playback include devices                                |
+| `connection_id` | string        | Account from get_connections; only needed when there are several |
 
-### bulk_add_tracks
+### manage_preferences
 
-Add mixed ID/URI/search track inputs in ordered chunks; supports strict, dry_run and skip_existing.
+Store what the user said they like, dislike or never want to hear (exclude), for tracks, artists or albums. Affects every ranking, playlist build and smart_next. Kept in JamRelay only.
 
-Uprawnienie: `playlist.write`.
+Uprawnienie: `library.write`.
 
-| Parametr        | Typ            | Wymagany |
-| --------------- | -------------- | -------- |
-| `playlist_id`   | string         | tak      |
-| `tracks`        | list of object | tak      |
-| `strict`        | boolean        | nie      |
-| `dry_run`       | boolean        | nie      |
-| `skip_existing` | boolean        | nie      |
-
-### cancel_job
-
-Cancel a durable job without deleting its history.
-
-Uprawnienie: `playlist.write`.
-
-| Parametr | Typ     | Wymagany |
-| -------- | ------- | -------- |
-| `job_id` | integer | tak      |
-
-### clone_playlist
-
-Clone ordered playlist content; dry_run defaults true and never creates a playlist.
-
-Uprawnienie: `playlist.write`.
-
-| Parametr              | Typ     | Wymagany |
-| --------------------- | ------- | -------- |
-| `playlist_id`         | string  | tak      |
-| `new_name`            | string  | nie      |
-| `include_description` | boolean | nie      |
-| `dry_run`             | boolean | nie      |
-
-### commit_job
-
-Commit a ready durable job once, using its original provider connection. Uncertain outcomes require local operator review.
-
-Uprawnienie: `playlist.write`.
-
-| Parametr | Typ     | Wymagany |
-| -------- | ------- | -------- |
-| `job_id` | integer | tak      |
-
-### create_bulk_job
-
-Persist a bulk track operation for later processing.
-
-Uprawnienie: `playlist.write`.
-
-| Parametr       | Typ                                                                      | Wymagany |
-| -------------- | ------------------------------------------------------------------------ | -------- |
-| `type`         | `bulk_add_tracks`, `add_tracks_by_search`, `create_playlist_from_tracks` | tak      |
-| `payload`      | object                                                                   | nie      |
-| `items`        | list of object                                                           | tak      |
-| `max_attempts` | integer                                                                  | nie      |
+| Parametr        | Typ                          | Znaczenie                                                        |
+| --------------- | ---------------------------- | ---------------------------------------------------------------- |
+| `action`        | `list`, `set`, `remove`      | **wymagany**                                                     |
+| `uris`          | lista: string                | set, remove                                                      |
+| `preference`    | `like`, `dislike`, `exclude` | set                                                              |
+| `note`          | string                       | set: the reason in the words of the user                         |
+| `connection_id` | string                       | Account from get_connections; only needed when there are several |
 
 ### create_playlist
 
-Create a playlist; collaborative playlists must be private.
-
-Uprawnienie: `playlist.write`. Dostępne także w profilu `essential`.
-
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `name`                    | string  | tak      |
-| `description`             | string  | nie      |
-| `public`                  | boolean | nie      |
-| `collaborative`           | boolean | nie      |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-
-### create_playlist_from_tracks
-
-Resolves all tracks before creation in strict mode, then creates and inserts sequential chunks.
-
-Uprawnienie: `playlist.write`.
-
-| Parametr                  | Typ            | Wymagany |
-| ------------------------- | -------------- | -------- |
-| `name`                    | string         | tak      |
-| `description`             | string         | nie      |
-| `public`                  | boolean        | nie      |
-| `tracks`                  | list of object | tak      |
-| `strict`                  | boolean        | nie      |
-| `skip_duplicates`         | boolean        | nie      |
-| `connection_id`           | string         | nie      |
-| `provider`                | string         | nie      |
-| `preferred_connection_id` | string         | nie      |
-
-### extend_playlist_to_duration
-
-Resolve a local candidate pool, append only needed tracks, snapshot and verify.
-
-Uprawnienie: `playlist.write`.
-
-| Parametr             | Typ     | Wymagany |
-| -------------------- | ------- | -------- |
-| `playlist_id`        | string  | tak      |
-| `target_duration_ms` | integer | tak      |
-| `dry_run`            | boolean | nie      |
-| `candidate_limit`    | integer | nie      |
-| `min_artist_gap`     | integer | nie      |
-| `seed`               | integer | nie      |
-
-### import_playlist
-
-Parse and validate provider-neutral playlist data. This operation never writes to a provider.
-
-Uprawnienie: `playlist.write`.
-
-| Parametr  | Typ                          | Wymagany |
-| --------- | ---------------------------- | -------- |
-| `format`  | `json`, `csv`, `m3u8`, `txt` | tak      |
-| `content` | string                       | tak      |
-
-### merge_playlists_smart
-
-Merge source playlists without mutating them; dry_run defaults true.
-
-Uprawnienie: `playlist.write`.
-
-| Parametr             | Typ                         | Wymagany |
-| -------------------- | --------------------------- | -------- |
-| `playlist_ids`       | list of string              | tak      |
-| `target_playlist_id` | string                      | nie      |
-| `new_playlist_name`  | string                      | nie      |
-| `dry_run`            | boolean                     | nie      |
-| `deduplicate`        | `none`, `exact`, `semantic` | nie      |
-| `balance_artists`    | boolean                     | nie      |
-| `seed`               | integer                     | nie      |
-
-### next_track
-
-Control Spotify playback.
-
-Uprawnienie: `playback.control`.
-
-| Parametr    | Typ    | Wymagany |
-| ----------- | ------ | -------- |
-| `device_id` | string | nie      |
-
-### pause
-
-Pause Spotify playback; verifies the resulting state after a 403 restriction response.
-
-Uprawnienie: `playback.control`. Dostępne także w profilu `essential`.
-
-| Parametr    | Typ    | Wymagany |
-| ----------- | ------ | -------- |
-| `device_id` | string | nie      |
-
-### play
-
-Start or resume playback; context_uri and uris are mutually exclusive. Verifies the resulting state after a 403 restriction response.
-
-Uprawnienie: `playback.control`. Dostępne także w profilu `essential`.
-
-| Parametr      | Typ            | Wymagany |
-| ------------- | -------------- | -------- |
-| `device_id`   | string         | nie      |
-| `context_uri` | string         | nie      |
-| `uris`        | list of string | nie      |
-| `offset`      | object         | nie      |
-| `position_ms` | integer        | nie      |
-
-### play_playlist_chapter
-
-Start Spotify playback at a chapter offset; playback may continue after the chapter ends.
-
-Uprawnienie: `playback.control`.
-
-| Parametr         | Typ     | Wymagany |
-| ---------------- | ------- | -------- |
-| `playlist_id`    | string  | tak      |
-| `chapter_set_id` | string  | tak      |
-| `chapter_number` | integer | tak      |
-| `device_id`      | string  | nie      |
-
-### playlist_recipe
-
-Create, read, list, update or delete a persistent versioned playlist recipe.
-
-Uprawnienie: `playlist.write`.
-
-| Parametr      | Typ                                         | Wymagany |
-| ------------- | ------------------------------------------- | -------- |
-| `action`      | `create`, `get`, `list`, `update`, `delete` | tak      |
-| `recipe_id`   | string                                      | nie      |
-| `name`        | string                                      | nie      |
-| `description` | string                                      | nie      |
-| `rules`       | list of object                              | nie      |
-| `operations`  | object                                      | nie      |
-
-### previous_track
-
-Control Spotify playback.
-
-Uprawnienie: `playback.control`.
-
-| Parametr    | Typ    | Wymagany |
-| ----------- | ------ | -------- |
-| `device_id` | string | nie      |
-
-### remember_track
-
-Verify a known Spotify track ID, URI, or public URL and save its safe alias.
-
-Uprawnienie: `library.write`.
-
-| Parametr        | Typ    | Wymagany |
-| --------------- | ------ | -------- |
-| `track_id`      | string | tak      |
-| `title`         | string | tak      |
-| `artist`        | string | tak      |
-| `album`         | string | nie      |
-| `provider`      | string | nie      |
-| `connection_id` | string | nie      |
-
-### reorder_playlist_tracks
-
-Reorder with current PUT /items payload.
-
-Uprawnienie: `playlist.write`.
-
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `playlist_id`             | string  | tak      |
-| `range_start`             | integer | tak      |
-| `insert_before`           | integer | tak      |
-| `range_length`            | integer | nie      |
-| `snapshot_id`             | string  | nie      |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
-
-### resume_job
-
-Make a durable job eligible for processing.
-
-Uprawnienie: `playlist.write`.
-
-| Parametr | Typ     | Wymagany |
-| -------- | ------- | -------- |
-| `job_id` | integer | tak      |
-
-### resume_playlist_chapter
-
-Resume a previously started chapter from its first saved position.
-
-Uprawnienie: `playback.control`.
-
-| Parametr         | Typ     | Wymagany |
-| ---------------- | ------- | -------- |
-| `playlist_id`    | string  | tak      |
-| `chapter_set_id` | string  | tak      |
-| `chapter_number` | integer | tak      |
-| `device_id`      | string  | nie      |
-
-### save_tracks
-
-Save or remove tracks using current /me/library endpoint in chunks of 40.
-
-Uprawnienie: `library.write`.
-
-| Parametr    | Typ            | Wymagany |
-| ----------- | -------------- | -------- |
-| `track_ids` | list of string | tak      |
-
-### seek
-
-Seek to a non-negative position.
-
-Uprawnienie: `playback.control`.
-
-| Parametr      | Typ     | Wymagany |
-| ------------- | ------- | -------- |
-| `position_ms` | integer | tak      |
-| `device_id`   | string  | nie      |
-
-### set_volume
-
-Set volume from 0 to 100.
-
-Uprawnienie: `playback.control`.
-
-| Parametr         | Typ     | Wymagany |
-| ---------------- | ------- | -------- |
-| `volume_percent` | integer | tak      |
-| `device_id`      | string  | nie      |
-
-### snapshot_playlist
-
-Persist an ordered playlist snapshot; requires the state database.
-
-Uprawnienie: `playlist.write`.
-
-| Parametr      | Typ    | Wymagany |
-| ------------- | ------ | -------- |
-| `playlist_id` | string | tak      |
-| `reason`      | string | nie      |
-
-### transfer_playback
-
-Transfer playback to a Spotify Connect device.
-
-Uprawnienie: `playback.control`.
-
-| Parametr    | Typ     | Wymagany |
-| ----------- | ------- | -------- |
-| `device_id` | string  | tak      |
-| `play`      | boolean | nie      |
+Create a playlist, private unless public is true, optionally filled with tracks given as URIs or as title and artist. For playlists chosen by taste, length or rules use plan_playlist_build.
+
+Uprawnienie: `playlist.write`. W profilu `essential`.
+
+| Parametr        | Typ                                                                                                                                                                                                                                                                                                           | Znaczenie                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `name`          | string                                                                                                                                                                                                                                                                                                        | **wymagany**                                                                       |
+| `description`   | string                                                                                                                                                                                                                                                                                                        |                                                                                    |
+| `public`        | boolean                                                                                                                                                                                                                                                                                                       | domyślnie: `false`                                                                 |
+| `tracks`        | lista: string lub `title`: string; `artist`: string; `album`: string; `year`: integer; `isrc`: string; `duration_ms`: integer; `version`: `original`, `live`, `acoustic`, `remix`, `instrumental`, `demo`, `radio_edit`, `extended`, `sped_up`, `slowed`, `cover`, `rerecorded`, `remaster`, `deluxe`, `mono` |                                                                                    |
+| `strict`        | boolean                                                                                                                                                                                                                                                                                                       | With title and artist entries: create nothing if any is unclear. domyślnie: `true` |
+| `connection_id` | string                                                                                                                                                                                                                                                                                                        | Account from get_connections; only needed when there are several                   |
 
 ### update_playlist_details
 
-Update playlist metadata; collaborative playlists must be private.
+Change name, description, visibility or cover image of a playlist. The tracks stay as they are.
 
 Uprawnienie: `playlist.write`.
 
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `playlist_id`             | string  | tak      |
-| `name`                    | string  | nie      |
-| `description`             | string  | nie      |
-| `public`                  | boolean | nie      |
-| `collaborative`           | boolean | nie      |
-| `connection_id`           | string  | nie      |
-| `provider`                | string  | nie      |
-| `preferred_connection_id` | string  | nie      |
+| Parametr           | Typ     | Znaczenie                                                        |
+| ------------------ | ------- | ---------------------------------------------------------------- |
+| `playlist_id`      | string  | **wymagany**. Playlist ID, URI or link                           |
+| `name`             | string  |                                                                  |
+| `description`      | string  |                                                                  |
+| `public`           | boolean |                                                                  |
+| `collaborative`    | boolean | Only for playlists that are not public                           |
+| `cover_from_album` | string  | Use the artwork of this album URI                                |
+| `connection_id`    | string  | Account from get_connections; only needed when there are several |
 
-## Usuwanie i przestawianie
+### add_tracks_to_playlist
 
-### apply_playlist_recipe
+Add given tracks to a playlist right away, as URIs or as title and artist. Existing tracks stay and duplicates are skipped. More than 25 lookups run in the background and return an operation_id.
 
-Apply a persistent recipe; dry_run defaults true, execution creates one safety snapshot.
+Uprawnienie: `playlist.write`. W profilu `essential`.
 
-Uprawnienie: `playlist.destructive`.
+| Parametr        | Typ                                                                                                                                                                                                                                                                                                           | Znaczenie                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `playlist_id`   | string                                                                                                                                                                                                                                                                                                        | **wymagany**. Playlist ID, URI or link                           |
+| `tracks`        | lista: string lub `title`: string; `artist`: string; `album`: string; `year`: integer; `isrc`: string; `duration_ms`: integer; `version`: `original`, `live`, `acoustic`, `remix`, `instrumental`, `demo`, `radio_edit`, `extended`, `sped_up`, `slowed`, `cover`, `rerecorded`, `remaster`, `deluxe`, `mono` | **wymagany**                                                     |
+| `position`      | integer                                                                                                                                                                                                                                                                                                       | Index of the first; default end                                  |
+| `skip_existing` | boolean                                                                                                                                                                                                                                                                                                       | domyślnie: `true`                                                |
+| `strict`        | boolean                                                                                                                                                                                                                                                                                                       | Add nothing if any title is unclear. domyślnie: `true`           |
+| `connection_id` | string                                                                                                                                                                                                                                                                                                        | Account from get_connections; only needed when there are several |
 
-| Parametr      | Typ     | Wymagany |
-| ------------- | ------- | -------- |
-| `playlist_id` | string  | tak      |
-| `recipe_id`   | string  | tak      |
-| `dry_run`     | boolean | nie      |
-| `seed`        | integer | nie      |
+### save_playlist_version
 
-### avoid_recently_played
+Save the current content of a playlist to return to later. Not needed before JamRelay changes, which save one themselves.
 
-Uses only locally observed history; dry_run defaults true.
+Uprawnienie: `playlist.write`.
 
-Uprawnienie: `playlist.destructive`.
+| Parametr        | Typ    | Znaczenie                                                        |
+| --------------- | ------ | ---------------------------------------------------------------- |
+| `playlist_id`   | string | **wymagany**. Playlist ID, URI or link                           |
+| `note`          | string |                                                                  |
+| `connection_id` | string | Account from get_connections; only needed when there are several |
 
-| Parametr         | Typ                                     | Wymagany |
-| ---------------- | --------------------------------------- | -------- |
-| `playlist_id`    | string                                  | tak      |
-| `lookback_hours` | number                                  | nie      |
-| `lookback_days`  | number                                  | nie      |
-| `behavior`       | `remove`, `move_to_end`, `deprioritize` | tak      |
-| `dry_run`        | boolean                                 | nie      |
+### manage_recipes
 
-### balance_artists
+Save a list of plan_playlist_edit operations under a name to reuse on any playlist. Actions: list, get, save (replaces the same name), delete.
 
-Reorder without removing tracks; dry_run defaults true.
+Uprawnienie: `playlist.write`.
 
-Uprawnienie: `playlist.destructive`.
+| Parametr      | Typ                             | Znaczenie                                  |
+| ------------- | ------------------------------- | ------------------------------------------ |
+| `action`      | `list`, `get`, `save`, `delete` | **wymagany**                               |
+| `name`        | string                          |                                            |
+| `description` | string                          |                                            |
+| `operations`  | lista: `op`: string             | save: same format as in plan_playlist_edit |
 
-| Parametr         | Typ                            | Wymagany |
-| ---------------- | ------------------------------ | -------- |
-| `playlist_id`    | string                         | tak      |
-| `dry_run`        | boolean                        | nie      |
-| `min_artist_gap` | integer                        | nie      |
-| `strategy`       | `even`, `preserve_rough_order` | nie      |
+### import_playlist
 
-### deduplicate_playlist
+Read exported text (JSON, CSV, M3U8, tab-separated) and create a playlist from it or add it to one. Lines without a usable URI are looked up by title and artist. dry_run only checks the text.
 
-Fetches all items, preserves first occurrence and order, and refuses lossless reconstruction when unsupported items exist.
+Uprawnienie: `playlist.write`.
 
-Uprawnienie: `playlist.destructive`.
+| Parametr        | Typ                          | Znaczenie                                                        |
+| --------------- | ---------------------------- | ---------------------------------------------------------------- |
+| `content`       | string                       | **wymagany**                                                     |
+| `format`        | `json`, `csv`, `m3u8`, `txt` | **wymagany**                                                     |
+| `name`          | string                       | New playlist; default from the text                              |
+| `playlist_id`   | string                       | Add to this one instead                                          |
+| `strict`        | boolean                      | Import nothing if any track is unclear. domyślnie: `false`       |
+| `dry_run`       | boolean                      | domyślnie: `false`                                               |
+| `connection_id` | string                       | Account from get_connections; only needed when there are several |
 
-| Parametr      | Typ     | Wymagany |
-| ------------- | ------- | -------- |
-| `playlist_id` | string  | tak      |
-| `dry_run`     | boolean | nie      |
+### play_playlist_chapter
 
-### execute_playlist_transfer
+Play a chapter from its start, or with resume from where it was last left. Needs Premium and an active device.
 
-Execute a previously validated transfer plan against the explicitly selected destination. Requires confirmation and verifies the resulting playlist.
+Uprawnienie: `playback.control`.
 
-Uprawnienie: `transfer.execute`.
+| Parametr        | Typ     | Znaczenie                                                        |
+| --------------- | ------- | ---------------------------------------------------------------- |
+| `playlist_id`   | string  | **wymagany**. Playlist ID, URI or link                           |
+| `chapter`       | integer | **wymagany**                                                     |
+| `resume`        | boolean | domyślnie: `false`                                               |
+| `device_id`     | string  |                                                                  |
+| `connection_id` | string  | Account from get_connections; only needed when there are several |
 
-| Parametr                  | Typ     | Wymagany |
-| ------------------------- | ------- | -------- |
-| `transfer_plan`           | object  | tak      |
-| `destination_playlist_id` | string  | tak      |
-| `confirm`                 | boolean | tak      |
-| `resumed`                 | boolean | nie      |
+## Mogą usuwać lub nadpisywać
 
-### filter_playlist
+### update_library
 
-Filter by typed deterministic predicates; dry_run defaults true.
-
-Uprawnienie: `playlist.destructive`.
-
-| Parametr      | Typ                                | Wymagany |
-| ------------- | ---------------------------------- | -------- |
-| `playlist_id` | string                             | tak      |
-| `filters`     | list of object                     | tak      |
-| `mode`        | `keep_matching`, `remove_matching` | tak      |
-| `dry_run`     | boolean                            | nie      |
-
-### limit_artist_share
-
-Plan or execute deterministic artist-share removals; dry_run defaults true.
-
-Uprawnienie: `playlist.destructive`.
-
-| Parametr                | Typ                                                               | Wymagany |
-| ----------------------- | ----------------------------------------------------------------- | -------- |
-| `playlist_id`           | string                                                            | tak      |
-| `dry_run`               | boolean                                                           | nie      |
-| `max_share`             | number                                                            | nie      |
-| `max_tracks_per_artist` | integer                                                           | nie      |
-| `selection_strategy`    | `keep_earliest`, `spread_across_playlist`, `prefer_unique_albums` | nie      |
-
-### move_artist_tracks
-
-Move selected artist tracks to the beginning of the same playlist; dry_run defaults true.
-
-Uprawnienie: `playlist.destructive`.
-
-| Parametr      | Typ     | Wymagany |
-| ------------- | ------- | -------- |
-| `playlist_id` | string  | tak      |
-| `artist_id`   | string  | nie      |
-| `artist_name` | string  | nie      |
-| `dry_run`     | boolean | nie      |
-
-### optimize_playlist
-
-Meta-tool composing deterministic playlist primitives; dry_run defaults true and does not snapshot.
-
-Uprawnienie: `playlist.destructive`.
-
-| Parametr               | Typ     | Wymagany |
-| ---------------------- | ------- | -------- |
-| `playlist_id`          | string  | tak      |
-| `dry_run`              | boolean | nie      |
-| `semantic_deduplicate` | boolean | nie      |
-| `smart_shuffle`        | boolean | nie      |
-| `balance_artists`      | boolean | nie      |
-| `max_artist_share`     | number  | nie      |
-| `min_artist_gap`       | integer | nie      |
-| `min_album_gap`        | integer | nie      |
-| `seed`                 | integer | nie      |
-
-### personalize_playlist
-
-Deterministic local personalization combining affinity and artist spacing; dry_run defaults true.
-
-Uprawnienie: `playlist.destructive`.
-
-| Parametr         | Typ     | Wymagany |
-| ---------------- | ------- | -------- |
-| `playlist_id`    | string  | tak      |
-| `dry_run`        | boolean | nie      |
-| `min_artist_gap` | integer | nie      |
-| `seed`           | integer | nie      |
-
-### playlist_trim_to_duration
-
-Plan or trim a playlist without exceeding the target; dry_run defaults true.
-
-Uprawnienie: `playlist.destructive`.
-
-| Parametr             | Typ                                                                                      | Wymagany |
-| -------------------- | ---------------------------------------------------------------------------------------- | -------- |
-| `playlist_id`        | string                                                                                   | tak      |
-| `target_duration_ms` | integer                                                                                  | nie      |
-| `target_minutes`     | number                                                                                   | nie      |
-| `strategy`           | `from_end`, `preserve_artist_balance`, `preserve_unique_artists`, `deterministic_random` | nie      |
-| `seed`               | integer                                                                                  | nie      |
-| `dry_run`            | boolean                                                                                  | nie      |
-
-### remove_artist_from_playlist
-
-Remove selected artist tracks; dry_run defaults true.
-
-Uprawnienie: `playlist.destructive`.
-
-| Parametr      | Typ     | Wymagany |
-| ------------- | ------- | -------- |
-| `playlist_id` | string  | tak      |
-| `artist_id`   | string  | nie      |
-| `artist_name` | string  | nie      |
-| `dry_run`     | boolean | nie      |
-
-### remove_saved_tracks
-
-Save or remove tracks using current /me/library endpoint in chunks of 40.
+Save or remove tracks and albums, follow or unfollow artists. Takes effect at once; saving what is already saved changes nothing.
 
 Uprawnienie: `library.write`.
 
-| Parametr    | Typ            | Wymagany |
-| ----------- | -------------- | -------- |
-| `track_ids` | list of string | tak      |
+| Parametr        | Typ              | Znaczenie                                                        |
+| --------------- | ---------------- | ---------------------------------------------------------------- |
+| `action`        | `save`, `remove` | **wymagany**                                                     |
+| `uris`          | lista: string    | **wymagany**                                                     |
+| `connection_id` | string           | Account from get_connections; only needed when there are several |
 
-### remove_tracks_from_playlist
+### apply_plan
 
-Remove requested URI occurrences using DELETE /items and return the final snapshot.
+Write a plan made by a plan_… tool, exactly as previewed. Refused when the playlist changed in the meantime. Verifies the result, saves a version for undo and puts the original back if writing fails. Applying the same plan twice changes nothing.
 
-Uprawnienie: `playlist.destructive`. Dostępne także w profilu `essential`.
+Uprawnienie: `playlist.write`. W profilu `essential`.
 
-| Parametr                  | Typ            | Wymagany |
-| ------------------------- | -------------- | -------- |
-| `playlist_id`             | string         | tak      |
-| `track_ids`               | list of string | tak      |
-| `connection_id`           | string         | nie      |
-| `provider`                | string         | nie      |
-| `preferred_connection_id` | string         | nie      |
+| Parametr  | Typ    | Znaczenie    |
+| --------- | ------ | ------------ |
+| `plan_id` | string | **wymagany** |
 
-### replace_playlist_tracks
+### manage_operation
 
-Replace then append ordered chunks, max 100 per request; rolls back after later chunk failure.
+resume: continue a stopped job or finish an interrupted plan. commit: add what a job found although some titles are unclear. cancel: drop a job or plan that has not been written.
 
-Uprawnienie: `playlist.destructive`.
+Uprawnienie: `playlist.write`.
 
-| Parametr                  | Typ            | Wymagany |
-| ------------------------- | -------------- | -------- |
-| `playlist_id`             | string         | tak      |
-| `track_ids`               | list of string | tak      |
-| `connection_id`           | string         | nie      |
-| `provider`                | string         | nie      |
-| `preferred_connection_id` | string         | nie      |
+| Parametr       | Typ                          | Znaczenie                     |
+| -------------- | ---------------------------- | ----------------------------- |
+| `operation_id` | string                       | **wymagany**. plan_… or job_… |
+| `action`       | `resume`, `commit`, `cancel` | **wymagany**                  |
 
-### restore_playlist_snapshot
+## Operacje na playliście {#operations}
 
-Restore exact ordered content from a durable snapshot; creates a PRE-RESTORE safety snapshot.
+Do pola `operations` w `plan_playlist_edit` i `manage_recipes`.
 
-Uprawnienie: `playlist.destructive`.
+### dedupe {#op-dedupe}
 
-| Parametr        | Typ     | Wymagany |
-| --------------- | ------- | -------- |
-| `snapshot_id`   | string  | tak      |
-| `dry_run`       | boolean | nie      |
-| `connection_id` | string  | nie      |
-| `provider`      | string  | nie      |
+| Parametr | Typ                          | Znaczenie                                                                                                                  |
+| -------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `match`  | `exact`, `recording`, `song` | exact: same track. recording: same song and performance on any release. song: also live, remix etc. domyślnie: `recording` |
+| `keep`   | `first`, `last`, `best`      | best: original album version. domyślnie: `first`                                                                           |
 
-### semantic_deduplicate_playlist
+### remove, keep {#op-remove-keep}
 
-Conservative deterministic deduplication. dry_run defaults true; execution snapshots and verifies.
+| Parametr | Typ             | Znaczenie    |
+| -------- | --------------- | ------------ |
+| `where`  | [Where](#where) | **wymagany** |
 
-Uprawnienie: `playlist.destructive`.
+### limit {#op-limit}
 
-| Parametr                | Typ     | Wymagany |
-| ----------------------- | ------- | -------- |
-| `playlist_id`           | string  | tak      |
-| `dry_run`               | boolean | nie      |
-| `prefer_original`       | boolean | nie      |
-| `remove_remasters`      | boolean | nie      |
-| `remove_live`           | boolean | nie      |
-| `remove_remixes`        | boolean | nie      |
-| `remove_sped_up`        | boolean | nie      |
-| `remove_slowed`         | boolean | nie      |
-| `duration_tolerance_ms` | integer | nie      |
+| Parametr           | Typ                   | Znaczenie         |
+| ------------------ | --------------------- | ----------------- |
+| `max_per_artist`   | integer               |                   |
+| `max_per_album`    | integer               |                   |
+| `max_artist_share` | number                |                   |
+| `drop`             | `last`, `least_liked` | domyślnie: `last` |
 
-### smart_insert_tracks
+### sort {#op-sort}
 
-Insert tracks at deterministic distributed positions; dry_run defaults true.
+| Parametr    | Typ                                                                                                    | Znaczenie    |
+| ----------- | ------------------------------------------------------------------------------------------------------ | ------------ |
+| `by`        | `affinity`, `title`, `artist`, `album`, `release_date`, `added_at`, `duration`, `last_played`, `plays` | **wymagany** |
+| `direction` | `asc`, `desc`                                                                                          |              |
 
-Uprawnienie: `playlist.destructive`.
+### shuffle {#op-shuffle}
 
-| Parametr         | Typ            | Wymagany |
-| ---------------- | -------------- | -------- |
-| `playlist_id`    | string         | tak      |
-| `dry_run`        | boolean        | nie      |
-| `track_ids`      | list of string | tak      |
-| `min_artist_gap` | integer        | nie      |
-| `min_album_gap`  | integer        | nie      |
-| `seed`           | integer        | nie      |
+| Parametr | Typ     | Znaczenie |
+| -------- | ------- | --------- |
+| `seed`   | integer |           |
 
-### smart_shuffle_playlist
+### space {#op-space}
 
-Deterministic seeded spacing layout; dry_run defaults true.
+| Parametr     | Typ     | Znaczenie                                  |
+| ------------ | ------- | ------------------------------------------ |
+| `artist_gap` | integer | Other tracks between. domyślnie: `1`       |
+| `album_gap`  | integer | domyślnie: `0`                             |
+| `keep_first` | integer | domyślnie: `0`                             |
+| `keep_last`  | integer | domyślnie: `0`                             |
+| `strict`     | boolean | Refuse when impossible. domyślnie: `false` |
 
-Uprawnienie: `playlist.destructive`.
+### move {#op-move}
 
-| Parametr           | Typ     | Wymagany |
-| ------------------ | ------- | -------- |
-| `playlist_id`      | string  | tak      |
-| `dry_run`          | boolean | nie      |
-| `min_artist_gap`   | integer | nie      |
-| `min_album_gap`    | integer | nie      |
-| `seed`             | integer | nie      |
-| `preserve_first_n` | integer | nie      |
-| `preserve_last_n`  | integer | nie      |
+| Parametr | Typ                                  | Znaczenie    |
+| -------- | ------------------------------------ | ------------ |
+| `where`  | [Where](#where)                      | **wymagany** |
+| `to`     | `start`, `end`, `spread` lub integer | **wymagany** |
 
-### sort_by_personal_affinity
+### move_range {#op-move_range}
 
-Plan or reorder using local evidence only; dry_run defaults true and snapshots on execution.
+| Parametr | Typ     | Znaczenie                                          |
+| -------- | ------- | -------------------------------------------------- |
+| `from`   | integer | **wymagany**                                       |
+| `count`  | integer | domyślnie: `1`                                     |
+| `to`     | integer | **wymagany**. Final index of the first moved track |
 
-Uprawnienie: `playlist.destructive`.
+### add {#op-add}
 
-| Parametr                  | Typ                             | Wymagany |
-| ------------------------- | ------------------------------- | -------- |
-| `playlist_id`             | string                          | tak      |
-| `direction`               | `highest_first`, `lowest_first` | nie      |
-| `dry_run`                 | boolean                         | nie      |
-| `preserve_artist_spacing` | boolean                         | nie      |
-| `min_artist_gap`          | integer                         | nie      |
+| Parametr        | Typ                                  | Znaczenie         |
+| --------------- | ------------------------------------ | ----------------- |
+| `from`          | [Source](#source)                    | **wymagany**      |
+| `at`            | `start`, `end`, `spread` lub integer | domyślnie: `end`  |
+| `max_tracks`    | integer                              |                   |
+| `skip_existing` | boolean                              | domyślnie: `true` |
 
-### sync_playlist_transfer
+### set {#op-set}
 
-Apply an explicitly confirmed provider-neutral sync policy. Destructive cross-provider conflicts fail closed.
+| Parametr | Typ               | Znaczenie    |
+| -------- | ----------------- | ------------ |
+| `from`   | [Source](#source) | **wymagany** |
 
-Uprawnienie: `transfer.execute`.
+### trim {#op-trim}
 
-| Parametr                  | Typ                                                         | Wymagany |
-| ------------------------- | ----------------------------------------------------------- | -------- |
-| `transfer_plan`           | object                                                      | tak      |
-| `destination_playlist_id` | string                                                      | tak      |
-| `policy`                  | `mirror`, `append_missing`, `remove_extra`, `two_way_union` | tak      |
-| `confirm`                 | boolean                                                     | tak      |
+| Parametr      | Typ                            | Znaczenie         |
+| ------------- | ------------------------------ | ----------------- |
+| `max_minutes` | number                         |                   |
+| `max_tracks`  | integer                        |                   |
+| `drop`        | `last`, `first`, `least_liked` | domyślnie: `last` |
 
-### sync_playlists
+### extend {#op-extend}
 
-Plan or apply deterministic playlist synchronization; dry_run defaults true.
+| Parametr     | Typ               | Znaczenie    |
+| ------------ | ----------------- | ------------ |
+| `to_minutes` | number            |              |
+| `to_tracks`  | integer           |              |
+| `from`       | [Source](#source) | **wymagany** |
 
-Uprawnienie: `playlist.destructive`.
+### refresh {#op-refresh}
 
-| Parametr             | Typ                                                         | Wymagany |
-| -------------------- | ----------------------------------------------------------- | -------- |
-| `source_playlist_id` | string                                                      | tak      |
-| `target_playlist_id` | string                                                      | tak      |
-| `mode`               | `mirror`, `append_missing`, `remove_extra`, `two_way_union` | tak      |
-| `dry_run`            | boolean                                                     | nie      |
+| Parametr  | Typ                                                  | Znaczenie                |
+| --------- | ---------------------------------------------------- | ------------------------ |
+| `share`   | number                                               | **wymagany**             |
+| `replace` | `least_liked`, `recently_played`, `oldest`, `random` | domyślnie: `least_liked` |
+| `from`    | [Source](#source)                                    | **wymagany**             |
+| `seed`    | integer                                              |                          |
 
-### undo_last_playlist_change
+## Wspólne typy
 
-Restore the latest completed JamRelay-managed reversible operation only; dry_run defaults true.
+### Source
 
-Uprawnienie: `playlist.destructive`.
+Track source
 
-| Parametr        | Typ     | Wymagany |
-| --------------- | ------- | -------- |
-| `playlist_id`   | string  | tak      |
-| `dry_run`       | boolean | nie      |
-| `connection_id` | string  | nie      |
-| `provider`      | string  | nie      |
+| Parametr  | Typ                                                                                                                                  | Znaczenie                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `type`    | `tracks`, `playlist`, `album`, `artist`, `saved_tracks`, `saved_albums`, `top_tracks`, `history`, `favorite_artists`, `new_releases` | **wymagany**                                                  |
+| `ids`     | lista: string                                                                                                                        | IDs or URIs                                                   |
+| `range`   | `short`, `medium`, `long`                                                                                                            | top_tracks only                                               |
+| `artists` | integer                                                                                                                              | favorite_artists, new_releases: how many artists (default 12) |
+| `days`    | integer                                                                                                                              | history, new_releases                                         |
+
+### Where
+
+All given conditions must match
+
+| Parametr               | Typ                                                                                                                                                            | Znaczenie                      |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `uris`                 | lista: string                                                                                                                                                  |                                |
+| `artists`              | lista: string                                                                                                                                                  | Names, IDs or URIs; any credit |
+| `albums`               | lista: string                                                                                                                                                  | Names, IDs or URIs             |
+| `title_contains`       | string                                                                                                                                                         |                                |
+| `versions`             | lista: `live`, `acoustic`, `remix`, `instrumental`, `demo`, `radio_edit`, `extended`, `sped_up`, `slowed`, `cover`, `rerecorded`, `remaster`, `deluxe`, `mono` |                                |
+| `explicit`             | boolean                                                                                                                                                        |                                |
+| `shorter_than_minutes` | number                                                                                                                                                         |                                |
+| `longer_than_minutes`  | number                                                                                                                                                         |                                |
+| `released_from`        | integer                                                                                                                                                        | Year                           |
+| `released_to`          | integer                                                                                                                                                        | Year                           |
+| `added_before`         | string                                                                                                                                                         |                                |
+| `added_after`          | string                                                                                                                                                         |                                |
+| `played_within_days`   | integer                                                                                                                                                        |                                |
+| `affinity_below`       | number                                                                                                                                                         |                                |
+| `affinity_above`       | number                                                                                                                                                         |                                |
+
+## Profile {#profiles}
+
+Profil wybiera zmienna `JAMRELAY_TOOLSET`.
+
+| Profil            | Liczba | Narzędzia                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `all`             | 43     | wszystkie narzędzia                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `advanced`        | 43     | wszystkie narzędzia                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `dangerous`       | 43     | wszystkie narzędzia                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `essential`       | 17     | `get_server_info`, `get_connections`, `search`, `resolve_tracks`, `get_playback`, `control_playback`, `add_to_queue`, `smart_next`, `list_playlists`, `get_playlist`, `create_playlist`, `add_tracks_to_playlist`, `plan_playlist_edit`, `plan_playlist_build`, `plan_playlist_restore`, `apply_plan`, `get_operation`                                                                                                                                                                                                                                                                                                                                                     |
+| `core`            | 19     | `get_server_info`, `get_connections`, `search`, `resolve_tracks`, `get_playback`, `control_playback`, `add_to_queue`, `smart_next`, `list_playlists`, `get_playlist`, `create_playlist`, `add_tracks_to_playlist`, `plan_playlist_edit`, `plan_playlist_build`, `plan_playlist_restore`, `apply_plan`, `get_operation`, `export_playlist`, `import_playlist`                                                                                                                                                                                                                                                                                                               |
+| `playback`        | 6      | `get_server_info`, `get_connections`, `get_diagnostics`, `get_playback`, `control_playback`, `add_to_queue`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `playlists`       | 12     | `get_server_info`, `get_connections`, `get_diagnostics`, `list_playlists`, `get_playlist`, `create_playlist`, `update_playlist_details`, `add_tracks_to_playlist`, `plan_playlist_edit`, `plan_playlist_restore`, `apply_plan`, `get_operation`                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `playlist_power`  | 26     | `get_server_info`, `get_connections`, `get_diagnostics`, `list_playlists`, `get_playlist`, `analyze_playlist`, `compare_playlists`, `create_playlist`, `update_playlist_details`, `add_tracks_to_playlist`, `plan_playlist_edit`, `plan_playlist_build`, `plan_playlist_split`, `plan_playlist_restore`, `plan_playlist_transfer`, `apply_plan`, `get_playlist_versions`, `save_playlist_version`, `manage_recipes`, `export_playlist`, `import_playlist`, `chapterize_playlist`, `get_playlist_chapters`, `play_playlist_chapter`, `get_operation`, `manage_operation`                                                                                                    |
+| `discovery`       | 14     | `get_server_info`, `get_connections`, `get_diagnostics`, `search`, `resolve_tracks`, `get_catalog_items`, `get_discography`, `check_collection`, `remember_track`, `get_listening_history`, `get_top_items`, `get_taste_profile`, `manage_preferences`, `smart_next`                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `personalization` | 31     | `get_server_info`, `get_connections`, `get_diagnostics`, `get_listening_history`, `get_top_items`, `get_taste_profile`, `manage_preferences`, `smart_next`, `list_playlists`, `get_playlist`, `analyze_playlist`, `compare_playlists`, `create_playlist`, `update_playlist_details`, `add_tracks_to_playlist`, `plan_playlist_edit`, `plan_playlist_build`, `plan_playlist_split`, `plan_playlist_restore`, `plan_playlist_transfer`, `apply_plan`, `get_playlist_versions`, `save_playlist_version`, `manage_recipes`, `export_playlist`, `import_playlist`, `chapterize_playlist`, `get_playlist_chapters`, `play_playlist_chapter`, `get_operation`, `manage_operation` |
+| `transfer`        | 7      | `get_server_info`, `get_connections`, `get_diagnostics`, `list_playlists`, `plan_playlist_transfer`, `apply_plan`, `get_operation`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `diagnostics`     | 5      | `get_server_info`, `get_connections`, `get_diagnostics`, `get_operation`, `manage_operation`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+
+## Dawne nazwy narzędzi {#old-tool-names}
+
+Narzędzia z wersji 2.0 i starszych oraz to, co je zastępuje.
+
+| Dawniej                         | Teraz                                                                                        |
+| ------------------------------- | -------------------------------------------------------------------------------------------- |
+| `get_capabilities`              | get_connections                                                                              |
+| `get_state_diagnostics`         | get_diagnostics                                                                              |
+| `get_rate_limit_status`         | get_diagnostics                                                                              |
+| `get_recent_api_errors`         | get_diagnostics                                                                              |
+| `search_tracks`                 | search with types ["track"]                                                                  |
+| `search_artists`                | search with types ["artist"]                                                                 |
+| `search_albums`                 | search with types ["album"]                                                                  |
+| `get_track`                     | get_catalog_items                                                                            |
+| `get_artist`                    | get_catalog_items                                                                            |
+| `find_track_exact`              | resolve_tracks                                                                               |
+| `get_currently_playing`         | get_playback                                                                                 |
+| `get_playback_state`            | get_playback                                                                                 |
+| `get_devices`                   | get_playback with include ["devices"]                                                        |
+| `play`                          | control_playback with action play                                                            |
+| `pause`                         | control_playback with action pause                                                           |
+| `next_track`                    | control_playback with action next                                                            |
+| `previous_track`                | control_playback with action previous                                                        |
+| `seek`                          | control_playback with action seek                                                            |
+| `set_volume`                    | control_playback with action volume                                                          |
+| `transfer_playback`             | control_playback with action transfer                                                        |
+| `get_saved_tracks`              | get_library with type tracks                                                                 |
+| `check_saved_tracks`            | check_library                                                                                |
+| `save_tracks`                   | update_library with action save                                                              |
+| `remove_saved_tracks`           | update_library with action remove                                                            |
+| `get_top_tracks`                | get_top_items with type tracks                                                               |
+| `get_top_artists`               | get_top_items with type artists                                                              |
+| `get_recently_played`           | get_listening_history                                                                        |
+| `session_history`               | get_listening_history                                                                        |
+| `build_session_queue`           | plan_playlist_build with preset daily_mix, then apply_plan                                   |
+| `get_my_playlists`              | list_playlists                                                                               |
+| `find_playlist_by_name`         | list_playlists with query                                                                    |
+| `get_playlist_tracks`           | get_playlist                                                                                 |
+| `get_playlist_stats`            | analyze_playlist                                                                             |
+| `playlist_health_report`        | analyze_playlist                                                                             |
+| `verify_playlist_integrity`     | analyze_playlist                                                                             |
+| `rank_playlist_tracks`          | analyze_playlist with sections ["taste"]                                                     |
+| `playlist_rules_engine`         | plan_playlist_edit with operations; the result reports every constraint, then apply_plan     |
+| `estimate_operation_cost`       | plan_playlist_edit with operations; the plan reports the number of requests, then apply_plan |
+| `dry_run_playlist_operation`    | plan_playlist_edit with operations; planning never writes, then apply_plan                   |
+| `playlist_diff`                 | compare_playlists                                                                            |
+| `archive_playlist`              | update_playlist_details                                                                      |
+| `create_playlist_from_tracks`   | create_playlist with tracks                                                                  |
+| `add_tracks_by_search`          | add_tracks_to_playlist with title and artist entries                                         |
+| `bulk_add_tracks`               | add_tracks_to_playlist                                                                       |
+| `create_bulk_job`               | add_tracks_to_playlist which uses a background job for long lists                            |
+| `clone_playlist`                | plan_playlist_build with a playlist source and rank "source", then apply_plan                |
+| `merge_playlists_smart`         | plan_playlist_build with several playlist sources, then apply_plan                           |
+| `split_playlist_balanced`       | plan_playlist_split, then apply_plan                                                         |
+| `extend_playlist_to_duration`   | plan_playlist_edit with the extend operation, then apply_plan                                |
+| `playlist_trim_to_duration`     | plan_playlist_edit with the trim operation, then apply_plan                                  |
+| `remove_tracks_from_playlist`   | plan_playlist_edit with the remove operation, then apply_plan                                |
+| `reorder_playlist_tracks`       | plan_playlist_edit with the move_range operation, then apply_plan                            |
+| `replace_playlist_tracks`       | plan_playlist_edit with the set operation, then apply_plan                                   |
+| `sync_playlists`                | plan_playlist_edit with the set or add operation, then apply_plan                            |
+| `move_artist_tracks`            | plan_playlist_edit with the move operation, then apply_plan                                  |
+| `remove_artist_from_playlist`   | plan_playlist_edit with the remove operation, then apply_plan                                |
+| `filter_playlist`               | plan_playlist_edit with the keep or remove operation, then apply_plan                        |
+| `sort_by_personal_affinity`     | plan_playlist_edit with the sort operation by affinity, then apply_plan                      |
+| `personalize_playlist`          | plan_playlist_edit with the sort operation by affinity and space, then apply_plan            |
+| `avoid_recently_played`         | plan_playlist_edit with the remove operation and played_within_days, then apply_plan         |
+| `deduplicate_playlist`          | plan_playlist_edit with the dedupe operation, match exact, then apply_plan                   |
+| `semantic_deduplicate_playlist` | plan_playlist_edit with the dedupe operation, then apply_plan                                |
+| `smart_shuffle_playlist`        | plan_playlist_edit with the shuffle and space operations, then apply_plan                    |
+| `balance_artists`               | plan_playlist_edit with the limit and space operations, then apply_plan                      |
+| `limit_artist_share`            | plan_playlist_edit with the limit operation, then apply_plan                                 |
+| `smart_insert_tracks`           | plan_playlist_edit with the add operation at spread, then apply_plan                         |
+| `optimize_playlist`             | plan_playlist_edit with the dedupe, limit and space operations, then apply_plan              |
+| `apply_playlist_recipe`         | plan_playlist_edit with recipe, then apply_plan                                              |
+| `playlist_recipe`               | manage_recipes                                                                               |
+| `snapshot_playlist`             | save_playlist_version                                                                        |
+| `restore_playlist_snapshot`     | plan_playlist_restore with version_id, then apply_plan                                       |
+| `undo_last_playlist_change`     | plan_playlist_restore without version_id, then apply_plan                                    |
+| `preview_playlist_import`       | import_playlist with dry_run true                                                            |
+| `execute_playlist_transfer`     | apply_plan with the plan_id of plan_playlist_transfer                                        |
+| `sync_playlist_transfer`        | apply_plan with the plan_id of plan_playlist_transfer                                        |
+| `resume_playlist_chapter`       | play_playlist_chapter with resume true                                                       |
+| `get_job_status`                | get_operation                                                                                |
+| `list_jobs`                     | get_operation without operation_id                                                           |
+| `resume_job`                    | manage_operation with action resume                                                          |
+| `commit_job`                    | manage_operation with action commit                                                          |
+| `cancel_job`                    | manage_operation with action cancel                                                          |

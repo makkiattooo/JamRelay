@@ -14,6 +14,8 @@ Spotify rejects `localhost`; use `127.0.0.1`. Apps in development mode allow up 
 
 ## Approve access
 
-Sign in at `/owner/login`, then open `/auth/providers/spotify/start`. Only the signed-in owner can connect or replace an account. Tokens are renewed automatically; you do this again only if you revoke access in Spotify or JamRelay reports that authorization is required.
+Sign in at `/owner/login`, then open `/auth/providers/spotify/start`. Only the signed-in owner can connect or replace an account. Tokens are renewed automatically. Do this again only if you revoke access in Spotify, JamRelay reports that authorization is required, or a feature answers `RECONNECT_REQUIRED` because it needs a permission you have not granted yet.
+
+Development mode also has a daily allowance per kind of request. JamRelay saves requests, and says until when Spotify refuses more.
 
 For apps with extended quota set `SPOTIFY_SEARCH_PAGE_SIZE=50`.

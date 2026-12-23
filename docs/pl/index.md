@@ -15,8 +15,10 @@ hero:
       text: Zobacz narzędzia
       link: /pl/reference/tools
 features:
-  - title: Zmiany, które można cofnąć
-    details: Przed przepisaniem playlisty powstaje kopia, wynik jest sprawdzany, a błąd cofany.
+  - title: Zna Twój gust i mówi, skąd
+    details: Rankingi i miksy powstają z Twojego słuchania. Każda ocena ma powody, nic nie jest zmyślone.
+  - title: Podgląd, zapis, cofnięcie
+    details: Najpierw widzisz dokładny wynik. Każda zmiana jest zachowywana, sprawdzana i odwracalna.
   - title: Ty decydujesz, na co pozwalasz
     details: Każdy asystent ma własne uprawnienia. Tryb bezpieczny wyłącza wszystkie zmiany.
   - title: Dane zostają u Ciebie

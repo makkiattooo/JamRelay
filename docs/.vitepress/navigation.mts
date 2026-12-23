@@ -1,67 +1,272 @@
-export const locales = ['en', 'pl'] as const;
+export const locales = ['en', 'pl', 'de', 'es', 'fr'] as const;
 export type Locale = (typeof locales)[number];
+/** One text per language, in the order of `locales`. */
+type Text = [en: string, pl: string, de: string, es: string, fr: string];
+const pick = (text: Text, locale: Locale) => text[locales.indexOf(locale)]!;
 
-type Section = { en: string; pl: string; items: Array<{ page: string; en: string; pl: string }> };
-
-export const sections: Section[] = [
+const sections: Array<{ title: Text; items: Array<[page: string, title: Text]> }> = [
   {
-    en: 'Start here',
-    pl: 'Zacznij tutaj',
+    title: ['Start here', 'Zacznij tutaj', 'Erste Schritte', 'Primeros pasos', 'Pour commencer'],
     items: [
-      { page: 'guide/quick-start', en: 'Quick start', pl: 'Szybki start' },
-      { page: 'guide/spotify', en: 'Connect Spotify', pl: 'Połącz Spotify' },
-      { page: 'guide/clients', en: 'Connect an AI assistant', pl: 'Połącz asystenta AI' },
-      { page: 'guide/public-access', en: 'Public address (HTTPS)', pl: 'Publiczny adres (HTTPS)' },
+      [
+        'guide/quick-start',
+        ['Quick start', 'Szybki start', 'Schnellstart', 'Inicio rápido', 'Démarrage rapide'],
+      ],
+      [
+        'guide/spotify',
+        [
+          'Connect Spotify',
+          'Połącz Spotify',
+          'Spotify verbinden',
+          'Conectar Spotify',
+          'Connecter Spotify',
+        ],
+      ],
+      [
+        'guide/clients',
+        [
+          'Connect an AI assistant',
+          'Połącz asystenta AI',
+          'KI-Assistenten verbinden',
+          'Conectar un asistente de IA',
+          'Connecter un assistant IA',
+        ],
+      ],
+      [
+        'guide/public-access',
+        [
+          'Public address (HTTPS)',
+          'Publiczny adres (HTTPS)',
+          'Öffentliche Adresse (HTTPS)',
+          'Dirección pública (HTTPS)',
+          'Adresse publique (HTTPS)',
+        ],
+      ],
     ],
   },
   {
-    en: 'Operate',
-    pl: 'Obsługa',
+    title: ['Use it', 'Korzystanie', 'Benutzen', 'Uso', 'Utilisation'],
     items: [
-      { page: 'operations/updating', en: 'Update and roll back', pl: 'Aktualizacje i rollback' },
-      { page: 'operations/backup', en: 'Backup and restore', pl: 'Backup i przywracanie' },
-      { page: 'operations/upgrading', en: 'Upgrade from 1.x', pl: 'Przejście z 1.x' },
-      { page: 'operations/troubleshooting', en: 'Troubleshooting', pl: 'Rozwiązywanie problemów' },
+      [
+        'guide/examples',
+        [
+          'What to ask for',
+          'O co prosić',
+          'Was du fragen kannst',
+          'Qué puedes pedir',
+          'Que demander',
+        ],
+      ],
+      ['guide/playlists', ['Playlists', 'Playlisty', 'Playlists', 'Playlists', 'Playlists']],
+      [
+        'guide/personalisation',
+        [
+          'Personalisation',
+          'Personalizacja',
+          'Personalisierung',
+          'Personalización',
+          'Personnalisation',
+        ],
+      ],
     ],
   },
   {
-    en: 'Reference',
-    pl: 'Dokumentacja techniczna',
+    title: ['Operate', 'Obsługa', 'Betrieb', 'Administración', 'Exploitation'],
     items: [
-      { page: 'reference/tools', en: 'MCP tools', pl: 'Narzędzia MCP' },
-      { page: 'reference/cli', en: 'Command line', pl: 'Wiersz poleceń' },
-      { page: 'reference/environment', en: 'Environment variables', pl: 'Zmienne środowiskowe' },
+      [
+        'operations/docker',
+        [
+          'Docker and settings',
+          'Docker i ustawienia',
+          'Docker und Einstellungen',
+          'Docker y ajustes',
+          'Docker et réglages',
+        ],
+      ],
+      [
+        'operations/updating',
+        [
+          'Update and roll back',
+          'Aktualizacje i rollback',
+          'Aktualisieren und zurückkehren',
+          'Actualizar y volver atrás',
+          'Mettre à jour et revenir en arrière',
+        ],
+      ],
+      [
+        'operations/backup',
+        [
+          'Backup and restore',
+          'Backup i przywracanie',
+          'Sichern und wiederherstellen',
+          'Copia y restauración',
+          'Sauvegarde et restauration',
+        ],
+      ],
+      [
+        'operations/upgrading',
+        [
+          'Upgrade guide',
+          'Przejście na nową wersję',
+          'Umstieg auf eine neue Version',
+          'Guía de migración',
+          'Guide de migration',
+        ],
+      ],
+      [
+        'operations/troubleshooting',
+        [
+          'Troubleshooting',
+          'Rozwiązywanie problemów',
+          'Fehlerbehebung',
+          'Solución de problemas',
+          'Dépannage',
+        ],
+      ],
     ],
   },
   {
-    en: 'How it works',
-    pl: 'Jak to działa',
+    title: ['Reference', 'Dokumentacja techniczna', 'Referenz', 'Referencia', 'Référence'],
     items: [
-      { page: 'concepts/architecture', en: 'Architecture', pl: 'Architektura' },
-      { page: 'concepts/security', en: 'Security and your data', pl: 'Bezpieczeństwo i dane' },
-      { page: 'concepts/versioning', en: 'Versions and changelog', pl: 'Wersje i lista zmian' },
+      [
+        'reference/tools',
+        ['MCP tools', 'Narzędzia MCP', 'MCP-Werkzeuge', 'Herramientas MCP', 'Outils MCP'],
+      ],
+      [
+        'reference/cli',
+        [
+          'Command line',
+          'Wiersz poleceń',
+          'Befehlszeile',
+          'Línea de comandos',
+          'Ligne de commande',
+        ],
+      ],
+      [
+        'reference/environment',
+        [
+          'Environment variables',
+          'Zmienne środowiskowe',
+          'Umgebungsvariablen',
+          'Variables de entorno',
+          'Variables d’environnement',
+        ],
+      ],
+    ],
+  },
+  {
+    title: [
+      'How it works',
+      'Jak to działa',
+      'Wie es funktioniert',
+      'Cómo funciona',
+      'Fonctionnement',
+    ],
+    items: [
+      [
+        'concepts/architecture',
+        ['Architecture', 'Architektura', 'Architektur', 'Arquitectura', 'Architecture'],
+      ],
+      [
+        'concepts/security',
+        [
+          'Security and your data',
+          'Bezpieczeństwo i dane',
+          'Sicherheit und deine Daten',
+          'Seguridad y tus datos',
+          'Sécurité et vos données',
+        ],
+      ],
+      [
+        'concepts/development',
+        ['Development', 'Rozwój projektu', 'Entwicklung', 'Desarrollo', 'Développement'],
+      ],
+      [
+        'concepts/versioning',
+        [
+          'Versions and changelog',
+          'Wersje i lista zmian',
+          'Versionen und Änderungen',
+          'Versiones y cambios',
+          'Versions et changements',
+        ],
+      ],
     ],
   },
 ];
 
-export const pages = ['index', ...sections.flatMap((section) => section.items.map((i) => i.page))];
+export const pages = ['index', ...sections.flatMap(({ items }) => items.map(([page]) => page))];
 
 const prefix = (locale: Locale) => (locale === 'en' ? '' : `/${locale}`);
 
-export const sidebar = (locale: Locale) =>
-  sections.map((section) => ({
-    text: section[locale],
-    items: section.items.map((item) => ({
-      text: item[locale],
-      link: `${prefix(locale)}/${item.page}`,
+const sidebar = (locale: Locale) =>
+  sections.map(({ title, items }) => ({
+    text: pick(title, locale),
+    items: items.map(([page, text]) => ({
+      text: pick(text, locale),
+      link: `${prefix(locale)}/${page}`,
     })),
   }));
 
-export const nav = (locale: Locale) => [
-  {
-    text: locale === 'en' ? 'Quick start' : 'Szybki start',
-    link: `${prefix(locale)}/guide/quick-start`,
-  },
-  { text: locale === 'en' ? 'Tools' : 'Narzędzia', link: `${prefix(locale)}/reference/tools` },
-  { text: 'Changelog', link: `${prefix(locale)}/concepts/versioning` },
-];
+const nav = (locale: Locale) =>
+  (
+    [
+      ['guide/quick-start', sections[0]!.items[0]![1]],
+      ['guide/examples', sections[1]!.items[0]![1]],
+      ['reference/tools', ['Tools', 'Narzędzia', 'Werkzeuge', 'Herramientas', 'Outils']],
+      ['concepts/versioning', ['Changelog', 'Lista zmian', 'Änderungen', 'Cambios', 'Changements']],
+    ] as Array<[string, Text]>
+  ).map(([page, text]) => ({ text: pick(text, locale), link: `${prefix(locale)}/${page}` }));
+
+const labels: Text = ['English', 'Polski', 'Deutsch', 'Español', 'Français'];
+const texts: Record<string, Text> = {
+  outline: [
+    'On this page',
+    'Na tej stronie',
+    'Auf dieser Seite',
+    'En esta página',
+    'Sur cette page',
+  ],
+  prev: ['Previous page', 'Poprzednia', 'Vorherige Seite', 'Anterior', 'Page précédente'],
+  next: ['Next page', 'Następna', 'Nächste Seite', 'Siguiente', 'Page suivante'],
+  updated: [
+    'Last updated',
+    'Zaktualizowano',
+    'Zuletzt geändert',
+    'Última actualización',
+    'Dernière mise à jour',
+  ],
+  menu: ['Menu', 'Menu', 'Menü', 'Menú', 'Menu'],
+  top: ['Return to top', 'Do góry', 'Nach oben', 'Volver arriba', 'Retour en haut'],
+  language: [
+    'Change language',
+    'Zmień język',
+    'Sprache ändern',
+    'Cambiar idioma',
+    'Changer de langue',
+  ],
+};
+
+/** The `locales` block of the site configuration. */
+export const siteLocales = Object.fromEntries(
+  locales.map((locale) => {
+    const text = (key: string) => pick(texts[key]!, locale);
+    return [
+      locale === 'en' ? 'root' : locale,
+      {
+        label: pick(labels, locale),
+        lang: locale,
+        themeConfig: {
+          nav: nav(locale),
+          sidebar: sidebar(locale),
+          outline: { level: [2, 3] as [number, number], label: text('outline') },
+          docFooter: { prev: text('prev'), next: text('next') },
+          lastUpdated: { text: text('updated') },
+          sidebarMenuLabel: text('menu'),
+          returnToTopLabel: text('top'),
+          langMenuLabel: text('language'),
+        },
+      },
+    ];
+  }),
+);

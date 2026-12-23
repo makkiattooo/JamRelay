@@ -19,4 +19,4 @@ Without Docker the commands are `jamrelay backup create`, `jamrelay backup list`
 
 ## Get a playlist back
 
-Ask your assistant to _undo the last playlist change_, or to restore the snapshot ID that the change reported.
+Ask your assistant to _undo the last change to this playlist_ or to _show its saved versions_. See [Versions and undo](../guide/playlists.md#versions-and-undo).

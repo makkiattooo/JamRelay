@@ -36,6 +36,20 @@ for (const file of [...(await markdown(docs)), join(root, 'README.md')]) {
   }
 }
 
+// Headings are the skeleton of a page: a translation that lost one has fallen behind.
+const headings = async (file: string) =>
+  (await readFile(file, 'utf8'))
+    .replace(/```[\s\S]*?```/g, '')
+    .match(/^#{2,3} /gm)
+    ?.join('') ?? '';
+for (const locale of locales.slice(1))
+  for (const page of pages) {
+    const [original, translated] = [join(docs, `${page}.md`), join(docs, locale, `${page}.md`)];
+    if (!existsSync(original) || !existsSync(translated)) continue;
+    if ((await headings(original)) !== (await headings(translated)))
+      problems.push(`${relative(root, translated)}: headings differ from the English page`);
+  }
+
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);

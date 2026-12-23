@@ -55,5 +55,5 @@ docker compose exec jamrelay node dist/cli.js connections list
 
 ## Dalej
 
-[Połącz asystenta AI](clients.md). Asystenci w chmurze, np. ChatGPT, potrzebują najpierw
-[publicznego adresu HTTPS](public-access.md).
+1. [Połącz asystenta AI](clients.md). Asystenci w chmurze, np. ChatGPT, potrzebują najpierw [publicznego adresu HTTPS](public-access.md).
+2. Zobacz, [o co możesz prosić](examples.md).

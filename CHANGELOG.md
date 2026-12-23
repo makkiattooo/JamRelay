@@ -1,5 +1,47 @@
 # Changelog
 
+## 2.1.0 — 2026-12-23
+
+The tools were rebuilt: 43 instead of 96, one engine for every playlist change, and personalisation based on listening that is actually recorded. Read the [upgrade guide](https://makkiattooo.github.io/JamRelay/operations/upgrading) and reconnect your assistant after updating.
+
+### Changed
+
+- 96 tools became 43. A call to an old name changes nothing and answers `TOOL_REPLACED` with the new call. The [tool reference](https://makkiattooo.github.io/JamRelay/reference/tools#old-tool-names) lists all of them.
+- Playlist changes are planned first (`plan_playlist_edit`, `_build`, `_split`, `_restore`, `_transfer`) and written by `apply_plan`: exactly what was previewed, or nothing if the playlist changed in the meantime. No further confirmation is asked for.
+- Writes send only the difference where possible, so "date added" survives.
+- Unknown parameters are refused by name instead of being ignored.
+- Answers are short by default and given once. The full tool list is 20% smaller, the `essential` one less than half of the 2.0.1 list.
+- Long additions finish by themselves unless a title is ambiguous.
+
+### Added
+
+- **Listening history** is read in the background and kept (`JAMRELAY_SYNC_MINUTES`), with possible gaps reported.
+- **Taste profile** from history, top lists, library, playlists and stated preferences. Every score names its reasons.
+- **Playlist builder** with sources, share of new music, limits, exclusions and presets such as `daily_mix`, `rediscover` and `deep_cuts`.
+- **Edits** that combine dedupe, filters, limits, sorting, spacing, moving, trimming, extending and refreshing in a defined order, with unmet wishes reported.
+- **Exact matching** with confidence, reasons and alternatives; understands live, remix, remaster and other versions.
+- **Discographies** with albums, EPs, singles, compilations, appearances and editions; `check_collection` finds what is missing.
+- Saved albums, followed artists, playback queue, shuffle, repeat and playlist covers. Followed artists and covers need Spotify to be connected again.
+- Comparison of a playlist with any saved version.
+- `jamrelay status` shows commit, running version and recorded history; `doctor` recognises a foreign program on the port.
+- Documentation in English, Polish, German, Spanish and French.
+
+### Fixed
+
+- Listening history was never stored, so personal scores were constant and "recently played" filters did nothing.
+- `smart_next` always returned the first track.
+- Artist and album spacing, keeping first and last tracks, artist share, seeds and duplicate rules were lost or ignored in shuffle, optimise, personalise, insert and balance tools.
+- Personalised order was shuffled again after ranking.
+- Rules counted repeats wrongly and accepted unknown rule types; recipes only shuffled.
+- Imports never wrote anything; comparisons misreported duplicates; resuming a chapter started it from the beginning.
+- The requested number of chapters was ignored.
+- Artist names containing a comma broke history.
+- One refused request no longer causes a series of further ones, and a used-up daily quota of a Spotify app is reported as such.
+
+### Removed
+
+- Internal code for the old tools and the unused deployment script.
+
 ## 2.0.1 — 2026-12-23
 
 ### Changed

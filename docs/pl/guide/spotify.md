@@ -14,6 +14,8 @@ Spotify nie przyjmuje `localhost`; użyj `127.0.0.1`. Aplikacja w trybie dewelop
 
 ## Zatwierdź dostęp
 
-Zaloguj się na `/owner/login`, potem otwórz `/auth/providers/spotify/start`. Konto może podłączyć lub podmienić tylko zalogowany właściciel. Tokeny odnawiają się same; powtórzysz to tylko po cofnięciu dostępu w Spotify albo gdy JamRelay zgłosi potrzebę autoryzacji.
+Zaloguj się na `/owner/login`, potem otwórz `/auth/providers/spotify/start`. Konto może podłączyć lub podmienić tylko zalogowany właściciel. Tokeny odnawiają się same. Powtórz to tylko po cofnięciu dostępu w Spotify, gdy JamRelay zgłosi potrzebę autoryzacji albo gdy funkcja odpowie `RECONNECT_REQUIRED`, bo potrzebuje uprawnienia, którego jeszcze nie ma.
+
+Tryb deweloperski ma też dzienny limit dla każdego rodzaju zapytań. JamRelay oszczędza zapytania i mówi, do kiedy Spotify odrzuca kolejne.
 
 Dla aplikacji z rozszerzonym limitem ustaw `SPOTIFY_SEARCH_PAGE_SIZE=50`.

@@ -47,6 +47,6 @@ jamrelay clients list
 jamrelay clients permissions set <id-klienta>
 ```
 
-Nowe instalacje pokazują mały zestaw `essential`. Pełny włączysz przez `JAMRELAY_TOOLSET=all`.
+Nowe instalacje pokazują 17 narzędzi z zestawu `essential`: wystarczą do szukania, odtwarzania i układania playlist. Wszystkie 43 włączysz przez `JAMRELAY_TOOLSET=all`, możesz też wybrać inny [profil](../reference/tools.md#profiles). Potem połącz asystenta ponownie, bo zapamiętuje listę.
 
 `jamrelay connect client <nazwa>` wypisuje tę samą instrukcję z Twoimi adresami.

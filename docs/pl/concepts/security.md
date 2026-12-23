@@ -8,16 +8,16 @@
 
 ## Co jest przechowywane
 
-| Dane                                                   | Gdzie                       | Ochrona                   |
-| ------------------------------------------------------ | --------------------------- | ------------------------- |
-| Tokeny Spotify                                         | `provider-credentials.json` | AES-256-GCM Twoim kluczem |
-| Tokeny asystentów                                      | `mcp-oauth.json`            | tylko skróty              |
-| Snapshoty, zadania, dziennik zmian, historia słuchania | `jamrelay.db`               | uprawnienia plików        |
+| Dane                                                                                     | Gdzie                       | Ochrona                   |
+| ---------------------------------------------------------------------------------------- | --------------------------- | ------------------------- |
+| Tokeny Spotify                                                                           | `provider-credentials.json` | AES-256-GCM Twoim kluczem |
+| Tokeny asystentów                                                                        | `mcp-oauth.json`            | tylko skróty              |
+| Historia słuchania, dane o guście, preferencje, wersje playlist, zadania, dziennik zmian | `jamrelay.db`               | uprawnienia plików        |
 
 Nic nie trafia nigdzie poza Spotify i, jeśli włączysz sprawdzanie aktualizacji, GitHub. Aby usunąć wszystko, skasuj katalog danych i cofnij dostęp aplikacji na koncie Spotify.
 
 ## Ograniczenia
 
-Nazwy i opisy playlist oraz utworów piszą inni ludzie. JamRelay usuwa z nich niewidoczne znaki i je skraca, ale asystent nadal je czyta: nie włączaj uprawnień do usuwania bez potrzeby. Przepisanie ponad 100 utworów to kilka żądań; jeśli proces padnie w połowie, przywróć snapshot.
+Nazwy i opisy playlist oraz utworów piszą inni ludzie. JamRelay usuwa z nich niewidoczne znaki i je skraca, ale asystent nadal je czyta: nie włączaj uprawnień do usuwania bez potrzeby. Duża zmiana to kilka żądań; jeśli proces padnie w połowie, wróć do wersji zapisanej przed zmianą.
 
 Luki zgłaszaj prywatnie, jak opisano w [SECURITY.md](https://github.com/makkiattooo/JamRelay/blob/main/SECURITY.md).

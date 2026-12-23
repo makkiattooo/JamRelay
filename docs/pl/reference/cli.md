@@ -23,3 +23,5 @@ Każde polecenie zaczyna się od `jamrelay`. W Dockerze: `docker compose exec ja
 | `upgrade check`                              | co zrobi aktualizacja           |
 | `update, rollback`                           | podpisane aktualizacje          |
 | `version, --help`                            | wersja i pomoc                  |
+
+`status` pokazuje wersję polecenia i działającego serwera, commit, wersję bazy, konta muzyczne oraz ile historii słuchania zapisano. `doctor` sprawdza ustawienia, port, bazę i publiczny adres i mówi, co zrobić z każdym problemem. `doctor` kończy się kodem błędu, gdy coś jest nie tak, więc nadaje się do skryptów.

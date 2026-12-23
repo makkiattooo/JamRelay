@@ -55,5 +55,5 @@ docker compose exec jamrelay node dist/cli.js connections list
 
 ## Next
 
-[Connect an AI assistant](clients.md). Cloud assistants such as ChatGPT need a
-[public HTTPS address](public-access.md) first.
+1. [Connect an AI assistant](clients.md). Cloud assistants such as ChatGPT need a [public HTTPS address](public-access.md) first.
+2. See [what to ask for](examples.md).

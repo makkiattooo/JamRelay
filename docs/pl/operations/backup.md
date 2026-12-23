@@ -19,4 +19,4 @@ Bez Dockera: `jamrelay backup create`, `jamrelay backup list`, `jamrelay restore
 
 ## Odzyskaj playlistę
 
-Poproś asystenta, żeby _cofnął ostatnią zmianę playlisty_ albo przywrócił snapshot o ID, które zwróciła zmiana.
+Poproś asystenta, żeby _cofnął ostatnią zmianę tej playlisty_ albo _pokazał jej zapisane wersje_. Zobacz [Wersje i cofanie](../guide/playlists.md#versions-and-undo).

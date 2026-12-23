@@ -1,0 +1,34 @@
+# Personalisierung
+
+JamRelay ordnet Musik danach, was es von deinem Hören gesehen hat. Alles bleibt in der Datenbank auf deinem Server, und jede Bewertung kommt mit ihren Gründen.
+
+## Was es weiß
+
+| Quelle                                                                   | Aktualisiert         |
+| ------------------------------------------------------------------------ | -------------------- |
+| Kürzlich gespielte Titel                                                 | etwa alle 20 Minuten |
+| Top-Titel und Top-Künstler (4 Wochen, 6 Monate, langfristig)             | täglich              |
+| Gespeicherte Titel und Alben, gefolgte Künstler, deine eigenen Playlists | täglich              |
+| Was du als gemocht, nicht gemocht oder ausgeschlossen angegeben hast     | sofort               |
+
+Spotify gibt nur die letzten 50 Wiedergaben preis. Der Verlauf beginnt daher, wenn JamRelay anfängt zuzusehen, und wächst von da an. Wurden zwischen zwei Abfragen mehr als 50 Titel gespielt, wird eine mögliche Lücke gemeldet. Das Intervall stellst du mit `JAMRELAY_SYNC_MINUTES` ein; `0` schaltet das Lesen im Hintergrund ab.
+
+## Wie eine Bewertung entsteht
+
+Eine Bewertung von 0 bis 1 kombiniert Top-Listen (30 %), Vorliebe für den Künstler (25 %), erfasste Wiedergaben (20 %, ältere zählen weniger, nach 90 Tagen halb), gespeichert (15 %) und Vorkommen in deinen Playlists (10 %). Nicht verfügbare Quellen werden weggelassen und senken die angegebene Sicherheit statt der Bewertung.
+
+- **Vertraut** bedeutet, dass JamRelay den Titel erfasst hat. **Neu** bedeutet, dass es nichts dazu hat; du kennst ihn vielleicht trotzdem.
+- Ein ausgeschlossener Titel, ein ausgeschlossenes Album oder ein ausgeschlossener Künstler erscheint nie in einer Rangliste, einer neuen Playlist oder einem Vorschlag. Was du nicht magst, rutscht weit nach unten.
+- Künstler, die du nie gespielt hast, bekommen null Punkte. JamRelay erfindet keine Meinung.
+
+## Nächster Titel
+
+`smart_next` betrachtet den aktuellen Titel, was gerade gespielt und in die Warteschlange gestellt wurde, deinen Geschmack und welche Künstler du in deinen eigenen Playlists zusammenbringst. Es nennt seine Gründe und ändert nichts, bis du zustimmst.
+
+## Was es nicht wissen kann
+
+Spotify meldet keine übersprungenen Titel und gibt neuen Apps weder Genres noch Tempo, Stimmung, ähnliche Künstler oder Empfehlungen. JamRelay tut nicht so, als hätte es sie.
+
+## Löschen
+
+Entferne eine Vorliebe, indem du darum bittest. Um alles zu vergessen, stoppe den Server und lösche die Datenbank, oder lass das Lesen im Hintergrund von Anfang an ausgeschaltet.

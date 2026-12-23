@@ -1,0 +1,34 @@
+# Personnalisation
+
+JamRelay classe la musique d’après ce qu’il a vu de vos écoutes. Tout reste dans la base de données de votre serveur, et chaque score est accompagné de ses raisons.
+
+## Ce qu’il sait
+
+| Source                                                               | Actualisée                    |
+| -------------------------------------------------------------------- | ----------------------------- |
+| Titres écoutés récemment                                             | environ toutes les 20 minutes |
+| Titres et artistes les plus écoutés (4 semaines, 6 mois, long terme) | chaque jour                   |
+| Titres et albums enregistrés, artistes suivis, vos propres playlists | chaque jour                   |
+| Ce que vous avez dit aimer, ne pas aimer ou exclure                  | immédiatement                 |
+
+Spotify ne révèle que les 50 dernières écoutes. L’historique commence donc quand JamRelay se met à observer, puis s’allonge à partir de là. Si plus de 50 titres ont été écoutés entre deux vérifications, un trou possible est signalé. Réglez l’intervalle avec `JAMRELAY_SYNC_MINUTES` ; `0` désactive la lecture en arrière-plan.
+
+## Comment un score est calculé
+
+Un score de 0 à 1 combine les classements les plus écoutés (30 %), votre attachement à l’artiste (25 %), les écoutes enregistrées (20 %, les écoutes anciennes comptent moins, moitié moins après 90 jours), l’enregistrement (15 %) et la présence dans vos playlists (10 %). Les sources non disponibles sont écartées et font baisser la confiance indiquée plutôt que le score.
+
+- **Familier** signifie que JamRelay a une trace du titre. **Nouveau** signifie qu’il n’en a aucune ; vous le connaissez peut-être quand même.
+- Un titre, un album ou un artiste exclu n’apparaît jamais dans un classement, une nouvelle playlist ou une suggestion. Ce que vous n’aimez pas tombe très bas.
+- Les artistes que vous n’avez jamais écoutés ont un score de zéro. JamRelay n’invente pas d’avis.
+
+## Titre suivant
+
+`smart_next` regarde le titre en cours, ce qui vient d’être écouté et ce qui est dans la file, vos goûts et les artistes que vous réunissez dans vos propres playlists. Il donne ses raisons et ne change rien tant que vous n’êtes pas d’accord.
+
+## Ce qu’il ne peut pas savoir
+
+Spotify ne signale pas les titres passés et ne donne pas aux nouvelles applications les genres, le tempo, l’ambiance, les artistes similaires ni les recommandations. JamRelay ne prétend pas les avoir.
+
+## Le supprimer
+
+Retirez une préférence en le demandant. Pour tout oublier, arrêtez le serveur et supprimez la base de données, ou laissez la lecture en arrière-plan désactivée dès le départ.

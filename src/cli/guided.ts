@@ -1609,10 +1609,10 @@ export async function onboard() {
             ),
           );
           if (selected === 'claude-plugin') {
-            const packagePath = resolve('marketplace/jamrelay-claude-plugin-2.0.1.zip');
+            const packagePath = resolve('marketplace/jamrelay-claude-plugin-2.1.0.zip');
             showPanel(
               w('plugin'),
-              `${existsSync(packagePath) ? packagePath : 'marketplace/jamrelay-claude-plugin-2.0.1.zip'}\n\n${w('pluginHelp')}`,
+              `${existsSync(packagePath) ? packagePath : 'marketplace/jamrelay-claude-plugin-2.1.0.zip'}\n\n${w('pluginHelp')}`,
             );
             await pause();
           } else if (selected && selected !== 'back') {

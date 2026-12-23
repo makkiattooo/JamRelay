@@ -47,6 +47,6 @@ jamrelay clients list
 jamrelay clients permissions set <client-id>
 ```
 
-New installations show a small `essential` tool set. Set `JAMRELAY_TOOLSET=all` for everything.
+New installations show 17 `essential` tools, enough to search, play and build playlists. Set `JAMRELAY_TOOLSET=all` for all 43, or choose a [profile](../reference/tools.md#profiles). Reconnect the assistant afterwards: it keeps a copy of the list.
 
 `jamrelay connect client <name>` prints the same instructions filled in for your installation.

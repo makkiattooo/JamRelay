@@ -6,7 +6,9 @@
 
 Your own server that lets ChatGPT, Claude and other MCP assistants search Spotify, build playlists and control playback.
 
-[**Documentation**](https://makkiattooo.github.io/JamRelay/) · [Quick start](docs/guide/quick-start.md) · [Po polsku](docs/pl/guide/quick-start.md)
+[**Documentation**](https://makkiattooo.github.io/JamRelay/) · [Quick start](docs/guide/quick-start.md) · [What to ask for](docs/guide/examples.md) · [Tools](docs/reference/tools.md)
+
+[Polski](docs/pl/guide/quick-start.md) · [Deutsch](docs/de/guide/quick-start.md) · [Español](docs/es/guide/quick-start.md) · [Français](docs/fr/guide/quick-start.md)
 
 ## Quick start
 
@@ -24,13 +26,14 @@ Then [approve Spotify access](docs/guide/spotify.md) and [connect your assistant
 
 ## What you get
 
-- Search, playlists, library, playback and listening history as MCP tools
-- Playlist rewrites with snapshot, verification and undo
+- 43 tools for search, discographies, library, playlists, playback and listening history
+- Playlist edits you see before they are written, checked afterwards and undone on request
+- Rankings, mixes and next-track suggestions from your own listening, each with its reasons
 - Per-assistant permissions, safe mode and an audit log
 - Encrypted Spotify tokens, no telemetry
 - Backup, restore and signed updates with rollback
 
-Spotify is the supported music service.
+Spotify is the supported music service. Coming from 2.0? Read the [upgrade guide](docs/operations/upgrading.md).
 
 ## Project
 

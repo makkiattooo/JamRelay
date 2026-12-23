@@ -23,3 +23,5 @@ All commands start with `jamrelay`. In Docker: `docker compose exec jamrelay nod
 | `upgrade check`                              | what an upgrade would do        |
 | `update, rollback`                           | signed updates                  |
 | `version, --help`                            | version and help                |
+
+`status` shows the version of the command and of the running server, the commit, the database version, the music accounts and how much listening history is recorded. `doctor` checks settings, port, database and public address and says what to do about each problem. `doctor` ends with an error code when something is wrong, so scripts can use it.

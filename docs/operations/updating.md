@@ -26,9 +26,9 @@ Before an image is published, build the command from a checkout: `npm ci && npm 
 
 ## Releases without a signature
 
-2.0.0 and older releases have no signed manifest and cannot be installed this way. Follow [Upgrade from 1.x](upgrading.md).
+2.0.0 and older releases have no signed manifest and cannot be installed this way. Follow the [upgrade guide](upgrading.md).
 
-## For maintainers
+## For maintainers {#for-maintainers}
 
 Push a tag `v<version>` matching `package.json`. The workflow tests, builds the multi-platform image and package and creates a **draft**. On the machine holding the signing key:
 
