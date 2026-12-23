@@ -58,7 +58,9 @@ function watchConfigurationRequests(configPath: string) {
       clearInterval(timer);
       restarting = true;
       changed = Object.keys(parsed.settings);
-      process.kill(process.pid, 'SIGTERM');
+      // The command that asked (often `docker compose exec` into this container) has to read
+      // the answer before the restart takes it down.
+      setTimeout(() => process.kill(process.pid, 'SIGTERM'), 2000);
     } catch (error) {
       try {
         if (request?.id) {
@@ -327,6 +329,8 @@ async function runSetup(reconfigure: boolean, yes: boolean) {
       return 0;
     }
   }
+  // In Docker the host command starts the server itself and reports it.
+  if (process.env.JAMRELAY_INSTALL_MODE === 'docker') return 0;
   ok(
     t(
       'Setup is complete. Run jamrelay start to launch the server, then jamrelay onboard to configure network access and open the management menu.',
@@ -379,4 +383,5 @@ async function startForeground(config: string, args: string[]) {
 
 // This module is the executable; no server is imported until `start` is selected.
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1]))
-  process.exitCode = await runCli(process.argv.slice(2));
+  // Not a top-level await: the host router imports this module back, which would deadlock.
+  void runCli(process.argv.slice(2)).then((code) => (process.exitCode = code));

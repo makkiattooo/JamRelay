@@ -25,11 +25,14 @@ const flat = (value: unknown) =>
   value === null ||
   typeof value !== 'object' ||
   (Array.isArray(value) && value.every((item) => item === null || typeof item !== 'object'));
+// Setting names stay as they are: they are typed back into `config set`.
 const title = (key: string) =>
-  key
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/_/g, ' ')
-    .replace(/^./, (c) => c.toUpperCase());
+  /^[A-Z][A-Z0-9_]*$/.test(key)
+    ? key
+    : key
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replace(/_/g, ' ')
+        .replace(/^./, (c) => c.toUpperCase());
 
 export function table(rows: Record<string, unknown>[]) {
   const keys = [...new Set(rows.flatMap((row) => Object.keys(row)))].filter((key) =>

@@ -57,9 +57,12 @@ export async function install(args: string[]) {
     fail(`${file} already exists. Start that deployment (docker compose up -d) and run again.`);
     return 1;
   }
-  const image = `${IMAGE_REPOSITORY}:${APP_VERSION}`;
-  step(`Downloading ${image}`);
-  await run('docker', ['pull', image]);
+  const image = process.env.JAMRELAY_IMAGE || `${IMAGE_REPOSITORY}:${APP_VERSION}`;
+  // An image that is already here (air-gapped or locally built) is used as it is.
+  await run('docker', ['image', 'inspect', image]).catch(async () => {
+    step(`Downloading ${image}`);
+    await run('docker', ['pull', image]);
+  });
   await run('docker', ['tag', image, 'jamrelay:current']);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   writeFileSync(file, composeFile(image), { mode: 0o600 });
