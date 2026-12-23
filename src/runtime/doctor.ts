@@ -114,9 +114,14 @@ export async function diagnose(fix = false): Promise<Check[]> {
         'jamrelay logs --errors',
       );
     else if (local) add('ok', 'The server answers and is healthy.');
-    else if (await portOccupied(config.HOST, config.PORT))
-      add('warning', 'The port is used by another program, not by JamRelay.');
-    else add('info', 'The server is not running.', 'jamrelay start');
+    else {
+      // A port below 1024 cannot be tried by an ordinary user; that says nothing about the settings.
+      const occupied = await portOccupied(config.HOST, config.PORT).catch(() => undefined);
+      if (occupied) add('warning', 'The port is used by another program, not by JamRelay.');
+      else if (occupied === undefined)
+        add('warning', 'This user cannot open the configured address and port.');
+      else add('info', 'The server is not running.', 'jamrelay start');
+    }
 
     const origin = new URL(effectiveBaseUrl(process.env));
     if (origin.protocol === 'https:') {

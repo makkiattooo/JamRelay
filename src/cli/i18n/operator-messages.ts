@@ -2167,4 +2167,11 @@ export const operatorRows = [
   ['Output dir', 'Katalog kopii', 'Zielordner', 'Dossier de sortie', 'Carpeta de salida'],
   ['Previous state', 'Poprzedni stan', 'Vorheriger Stand', 'État précédent', 'Estado anterior'],
   ['Restored', 'Przywrócono', 'Wiederhergestellt', 'Restauré', 'Restaurado'],
+  [
+    'This user cannot open the configured address and port.',
+    'Ten użytkownik nie może otworzyć ustawionego adresu i portu.',
+    'Dieser Benutzer kann die eingestellte Adresse und den Port nicht öffnen.',
+    'Cet utilisateur ne peut pas ouvrir l’adresse et le port configurés.',
+    'Este usuario no puede abrir la dirección y el puerto configurados.',
+  ],
 ] as const satisfies readonly (readonly [string, string, string, string, string])[];

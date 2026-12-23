@@ -54,7 +54,8 @@ describe('installation detection', () => {
 
 describe('diagnostics', () => {
   it('reports a healthy environment-only installation without warnings', async () => {
-    Object.assign(process.env, environment(), { PORT: '1' });
+    // A port nothing listens on and every user may open.
+    Object.assign(process.env, environment(), { PORT: '39517' });
     const { closeDatabase, initializeDatabase } = await import('../src/db/database.js');
     initializeDatabase({ dbPath: join(directory, 'jamrelay.db'), dataDir: directory });
     closeDatabase();
