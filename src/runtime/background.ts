@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { localBaseUrl } from '../config.js';
 import { installationPaths, readSettings } from './installation.js';
@@ -34,6 +34,8 @@ export async function startInBackground(timeoutMs = 30_000): Promise<BackgroundS
       exited = true;
     });
     child.unref();
+    if (child.pid)
+      writeFileSync(join(paths.data, 'jamrelay.pid'), String(child.pid), { mode: 0o600 });
     const health = new URL(
       '/health',
       localBaseUrl({ ...readSettings(paths.config), ...process.env }),
@@ -59,5 +61,15 @@ export function readBackgroundLogTail(log: string, lines = 12) {
     return readFileSync(log, 'utf8').trimEnd().split('\n').slice(-lines).join('\n');
   } catch {
     return '';
+  }
+}
+
+/** The process `startInBackground` last started, if it recorded one. */
+export function backgroundPid() {
+  try {
+    const pid = Number(readFileSync(join(installationPaths().data, 'jamrelay.pid'), 'utf8'));
+    return Number.isSafeInteger(pid) && pid > 1 ? pid : undefined;
+  } catch {
+    return undefined;
   }
 }

@@ -22,7 +22,13 @@ import { listJobs, getJob, cancelJob, resumeJob, listStateDiagnostics } from './
 import { McpOAuthStore } from './mcp/oauth.js';
 import { listAudit } from './db/audit.js';
 import { EncryptedCredentialStore } from './providers/credential-store.js';
-import { createApplicationBackup, listApplicationBackups } from './runtime/backup.js';
+import {
+  createApplicationBackup,
+  listApplicationBackups,
+  verifyApplicationBackup,
+} from './runtime/backup.js';
+import { describe } from './cli/output.js';
+import { readSettings } from './runtime/installation.js';
 
 // Never serialize user job payloads, OAuth records or arbitrary metadata to the terminal.
 const safeJob = (job: any) =>
@@ -40,6 +46,104 @@ const safeJob = (job: any) =>
     last_error_code: job.lastErrorCode,
     counts: job.counts,
   };
+const SECRET = /(SECRET|TOKEN|PASSWORD|KEY)(?!.*(PATH|ID)$)/;
+const masked = (key: string, value: string) => (SECRET.test(key) && value ? '••••••' : value);
+/** Settings a user may read or change. */
+const SETTING =
+  /^(SPOTIFY_|SOUNDCLOUD_|APPLE_MUSIC_|YOUTUBE_|MCP_|JAMRELAY_|TOKEN_ENCRYPTION_KEY$|PROVIDER_CREDENTIAL_STORE_PATH$|HOST$|PORT$|PUBLIC_BASE_URL$|TRUST_PROXY$|LOG_LEVEL$|ALTERNATE_TRACK_RESOLVER_)/;
+
+async function configuration(action: string, key: string | undefined, value: string | undefined) {
+  const path = installationPaths().config;
+  const saved = readSettings(path);
+  const effective = (name: string) => process.env[name] ?? saved[name] ?? '';
+  if (action === 'show') {
+    const names = [...new Set([...Object.keys(saved), ...Object.keys(process.env)])]
+      .filter((name) => SETTING.test(name))
+      .sort();
+    return {
+      file: path,
+      settings: Object.fromEntries(names.map((name) => [name, masked(name, effective(name))])),
+    };
+  }
+  if (!key || !SETTING.test(key)) throw new Error('UNKNOWN_SETTING');
+  if (action === 'get') {
+    if (SECRET.test(key)) throw new Error('SECRET_SETTING');
+    return { key, value: effective(key) };
+  }
+  if (value === undefined) throw new Error('USAGE');
+  if (/^(TOKEN_ENCRYPTION_KEY|MCP_OWNER_PASSWORD_HASH|JAMRELAY_INSTALL_MODE)$/.test(key))
+    throw new Error('PROTECTED_SETTING');
+  const next = { ...saved, [key]: value };
+  if (value === '') delete next[key];
+  const { validateSettings } = await import('./runtime/setup.js');
+  const merged = { ...next } as Record<string, string>;
+  for (const [name, current] of Object.entries(process.env))
+    if (current !== undefined && merged[name] === undefined) merged[name] = current;
+  try {
+    validateSettings(merged);
+  } catch (error) {
+    const issues = (error as { issues?: Array<{ path: unknown[]; message: string }> }).issues;
+    throw Object.assign(new Error('INVALID_SETTING'), {
+      detail: issues
+        ? issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')
+        : (error as Error).message,
+    });
+  }
+  const overridden = process.env[key] !== undefined && process.env[key] !== saved[key];
+  const { applySettings } = await import('./runtime/apply.js');
+  const applied = await applySettings(path, next, { [key]: value });
+  return {
+    key,
+    value: masked(key, value),
+    result: applied === 'saved' ? 'saved' : 'saved; the server is restarting with the new value',
+    ...(overridden
+      ? { warning: 'This value is also set in the environment, which takes precedence.' }
+      : {}),
+  };
+}
+
+/** What each connected account may do, and what Spotify currently refuses. */
+async function inspectConnections(credentialPath: string, id?: string) {
+  const store = new EncryptedCredentialStore(credentialPath);
+  const records = (await store.list()).filter((record) => !id || record.connectionId === id);
+  if (id && !records.length) throw new Error('NOT_FOUND');
+  const { SPOTIFY_SCOPES } = await import('./spotify/scopes.js');
+  return Promise.all(
+    records.map(async (record) => {
+      const spotify = record.connectionId.startsWith('spotify');
+      const credential = (await store.load(record.connectionId)) as { scope?: string } | null;
+      const granted = credential?.scope?.split(' ').filter(Boolean);
+      const missing = granted && SPOTIFY_SCOPES.filter((scope) => !granted.includes(scope));
+      const limits = getDatabase()
+        .prepare(
+          'SELECT scope, blocked_until FROM rate_limit_state WHERE connection_id=? AND blocked_until>?',
+        )
+        .all(record.connectionId, Date.now()) as Array<{ scope: string; blocked_until: number }>;
+      return {
+        connection_id: record.connectionId,
+        authorized_at: new Date(record.createdAt).toISOString(),
+        last_token_refresh: new Date(record.updatedAt).toISOString(),
+        ...(spotify
+          ? {
+              missing_permissions: missing
+                ? missing.length
+                  ? missing
+                  : 'none'
+                : 'unknown until the next token refresh',
+              ...(missing?.length
+                ? { fix: 'Run jamrelay connect provider spotify and authorize again.' }
+                : {}),
+            }
+          : {}),
+        rate_limits: limits.map((limit) => ({
+          area: limit.scope,
+          blocked_until: new Date(limit.blocked_until).toISOString(),
+        })),
+      };
+    }),
+  );
+}
+
 export async function runOperator(
   args: string[],
   output: (s: string) => void = console.log,
@@ -55,7 +159,28 @@ export async function runOperator(
   try {
     // Restore replaces the database, so it must run before anything opens it.
     if (group === 'backup' && action === 'restore') {
-      if (!value || !words.includes('--yes')) throw new Error('USAGE');
+      if (!value) throw new Error('USAGE');
+      if (words.includes('--dry-run') || !words.includes('--yes')) {
+        const preview = await verifyApplicationBackup(
+          resolve(dataDir, 'backups', value),
+          getExpectedSchemaVersion(),
+        );
+        output(json ? JSON.stringify(preview) : describe(preview));
+        if (words.includes('--dry-run')) return preview.restorable ? 0 : 1;
+        if (!preview.restorable) return 1;
+        const { isInteractive } = await import('./cli/ui/term.js');
+        if (!isInteractive()) throw new Error('CONFIRMATION_REQUIRED');
+        const { promptConfirm } = await import('./cli/tui.js');
+        if (
+          !(await promptConfirm(
+            'Replace the current data with this backup? The current data is saved first.',
+            'Yes, restore',
+            'No',
+            false,
+          ))
+        )
+          throw new Error('CANCELLED');
+      }
       const { lockInstallation } = await import('./runtime/installation.js');
       const { restoreApplicationBackup } = await import('./runtime/backup.js');
       // After a crash the old lock needs up to 30 seconds to expire, exactly when restore is needed.
@@ -78,7 +203,7 @@ export async function runOperator(
           latestMigration: getExpectedSchemaVersion(),
           safetyDir: join(base, `pre-restore-${new Date().toISOString().replace(/[.:]/g, '-')}`),
         });
-        output(JSON.stringify(restored, null, 2));
+        output(json ? JSON.stringify(restored) : describe(restored));
         return 0;
       } catch (error) {
         // Restore messages name the problem and contain no secrets.
@@ -95,26 +220,22 @@ export async function runOperator(
       const config = getConfig();
       await prepareUpgrade(config, { info() {}, warn() {} });
       initializeDatabase({ dataDir: config.JAMRELAY_DATA_DIR, dbPath: config.JAMRELAY_DB_PATH });
-      output(JSON.stringify({ migrated: getDatabaseStatus() }));
+      const migrated = { migrated: getDatabaseStatus() };
+      output(json ? JSON.stringify(migrated) : describe(migrated));
       return 0;
     }
     if (group === 'upgrade' && action === 'check') {
       const pending = pendingMigrations(getDatabasePath());
-      output(
-        JSON.stringify(
-          {
-            version: APP_VERSION,
-            database: getDatabasePath(),
-            pending_migrations: pending,
-            backup_before_migration: pending.length > 0,
-            owner_secret_ok: (process.env.MCP_OAUTH_OWNER_SECRET?.length ?? 0) >= 32,
-            encryption_key_ok:
-              Buffer.from(process.env.TOKEN_ENCRYPTION_KEY ?? '', 'base64').length === 32,
-          },
-          null,
-          2,
-        ),
-      );
+      const upgrade = {
+        version: APP_VERSION,
+        database: getDatabasePath(),
+        pending_migrations: pending,
+        backup_before_migration: pending.length > 0,
+        owner_secret_ok: (process.env.MCP_OAUTH_OWNER_SECRET?.length ?? 0) >= 32,
+        encryption_key_ok:
+          Buffer.from(process.env.TOKEN_ENCRYPTION_KEY ?? '', 'base64').length === 32,
+      };
+      output(json ? JSON.stringify(upgrade) : describe(upgrade));
       return 0;
     }
     if (group === 'version') {
@@ -127,38 +248,68 @@ export async function runOperator(
         validateSettings(process.env as Record<string, string>);
       } catch (error) {
         const issues = (error as { issues?: Array<{ path: unknown[]; message: string }> }).issues;
+        const invalid = {
+          valid: false,
+          problems: issues
+            ? issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+            : [(error as Error).message],
+        };
         output(
-          JSON.stringify({
-            valid: false,
-            problems: issues
-              ? issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-              : [(error as Error).message],
-          }),
+          json
+            ? JSON.stringify(invalid)
+            : `✗ The configuration is not valid:\n${invalid.problems.map((p) => `  ${p}`).join('\n')}`,
         );
         return 1;
       }
-      output(JSON.stringify({ valid: true }));
+      output(json ? JSON.stringify({ valid: true }) : '✓ The configuration is valid.');
       return 0;
     }
     if (group === 'tools' && action === 'list') {
       const { TOOLS, TOOLSETS } = await import('./mcp/tool-manifest.js');
       const profile = (process.env.JAMRELAY_TOOLSET || 'essential') as keyof typeof TOOLSETS;
+      const tools = [...new Set(TOOLSETS[profile] ?? TOOLSETS.essential)].map((name) => ({
+        name,
+        permission: TOOLS[name]!.permission,
+        read_only: TOOLS[name]!.readOnly,
+      }));
+      output(json ? JSON.stringify(tools) : describe(tools));
+      return 0;
+    }
+    if (group === 'config' && ['show', 'get', 'set'].includes(action!)) {
+      const result = await configuration(action!, value, words[3]);
+      // A single value prints bare so that scripts can use it directly.
       output(
-        JSON.stringify(
-          [...new Set(TOOLSETS[profile] ?? TOOLSETS.essential)].map((name) => ({
-            name,
-            permission: TOOLS[name]!.permission,
-            read_only: TOOLS[name]!.readOnly,
-          })),
-          null,
-          2,
-        ),
+        json
+          ? JSON.stringify(result)
+          : action === 'get'
+            ? String((result as { value: string }).value)
+            : describe(result),
       );
       return 0;
     }
     initializeDatabase();
     let result: unknown;
-    if (group === 'status') {
+    if (group === 'connections' && action === 'inspect')
+      result = await inspectConnections(credentialPath, value);
+    else if (group === 'history' && action === 'status')
+      result = listSyncedConnections().map((connectionId) => ({
+        connection_id: connectionId,
+        ...historyCoverage(connectionId),
+        sources: syncStatus(connectionId),
+      }));
+    else if (group === 'cache' && action === 'status') {
+      const row = getDatabase()
+        .prepare(
+          'SELECT COUNT(*) entries, COALESCE(SUM(expires_at<=?),0) expired, COALESCE(SUM(LENGTH(payload)),0) bytes, MIN(fetched_at) oldest FROM catalog_cache',
+        )
+        .get(Date.now()) as {
+        entries: number;
+        expired: number;
+        bytes: number;
+        oldest: number | null;
+      };
+      result = { ...row, oldest: row.oldest ? new Date(row.oldest).toISOString() : null };
+    } else if (group === 'status') {
       // The public address may be unreachable from here while the server itself is fine.
       const server =
         (await runningServer(localBaseUrl())) ??
@@ -356,7 +507,17 @@ export async function runOperator(
     } else if (group === 'backup') {
       const base = join(dataDir, 'backups');
       if (action === 'list') result = await listApplicationBackups(base);
-      else if (action === 'create')
+      else if (action === 'inspect' || action === 'verify') {
+        const name = value ?? (await listApplicationBackups(base))[0]?.name;
+        if (!name || (action === 'inspect' && !value))
+          throw new Error(name ? 'USAGE' : 'NOT_FOUND');
+        const report = await verifyApplicationBackup(
+          resolve(base, name),
+          getExpectedSchemaVersion(),
+        );
+        output(json ? JSON.stringify(report) : describe(report));
+        return report.restorable ? 0 : 1;
+      } else if (action === 'create')
         result = await createApplicationBackup({
           databasePath: getDatabasePath(),
           outputDir: join(base, new Date().toISOString().replace(/[.:]/g, '-')),
@@ -392,36 +553,43 @@ export async function runOperator(
           `${t('Recorded plays')}: ${history.join('\n  ') || t('none')}`,
         ].join('\n'),
       );
-    } else output(JSON.stringify(result, null, json ? 0 : 2));
+    } else
+      output(
+        json
+          ? JSON.stringify(result)
+          : Array.isArray(result) && !result.length
+            ? 'Nothing to show.'
+            : describe(result),
+      );
     return 0;
   } catch (error) {
+    const messages: Record<string, string> = {
+      USAGE: `Wrong arguments. Run jamrelay help ${words[0]} for the syntax.`,
+      NOT_FOUND: 'Nothing with that name or ID exists. List the available ones first.',
+      INVALID_PERMISSION: 'Unknown permission name.',
+      INVALID_TOOL: 'Unknown tool name. See jamrelay tools list.',
+      INVALID_CONNECTION: 'Unknown connection ID. See jamrelay connections list.',
+      CANCELLED: 'Cancelled. Nothing was changed.',
+      INVALID_JOB_STATE: 'This job cannot be cancelled in its current state.',
+      INVALID_OR_UNCERTAIN_JOB_STATE:
+        'This job cannot be resumed: it is finished or its outcome needs a manual check.',
+      SERVER_RUNNING: 'JamRelay is still running with this data. Stop it, then restore again.',
+      UNKNOWN_SETTING: 'Unknown setting. See jamrelay config show.',
+      SECRET_SETTING: 'This setting is a secret and is never printed.',
+      PROTECTED_SETTING:
+        'This setting is managed by JamRelay. Use jamrelay setup or jamrelay owner password.',
+      INVALID_SETTING: `The value is not accepted: ${(error as { detail?: string }).detail}. Nothing was changed.`,
+      CONFIRMATION_REQUIRED: 'Nothing was changed. Run again with --yes to confirm.',
+    };
     const code =
-      error instanceof Error &&
-      [
-        'USAGE',
-        'NOT_FOUND',
-        'INVALID_PERMISSION',
-        'INVALID_TOOL',
-        'INVALID_CONNECTION',
-        'CANCELLED',
-        'INVALID_JOB_STATE',
-        'INVALID_OR_UNCERTAIN_JOB_STATE',
-        'SERVER_RUNNING',
-      ].includes(error.message)
+      error instanceof Error && Object.hasOwn(messages, error.message)
         ? error.message
         : 'OPERATOR_FAILED';
-    output(
-      JSON.stringify({
-        error: code,
-        message: (json ? (s: string) => s : knownMessage)(
-          code === 'USAGE'
-            ? 'Usage: operator status | connections list | clients list/show ID/permissions [set] ID/revoke ID | clients policy [set --permissions CSV --tools all/CSV] | jobs list/inspect/cancel/resume ID | diagnostics | backup create/list | backup restore NAME --yes | upgrade check | config validate | tools list | audit list | version [--json]'
-            : code === 'SERVER_RUNNING'
-              ? 'JamRelay is still running with this data. Stop it, then restore again.'
-              : 'Operation failed; verify configuration and local file permissions. No secrets are printed.',
-        ),
-      }),
-    );
+    const message =
+      messages[code] ??
+      'The command failed. Check the configuration and file permissions (jamrelay doctor). No secrets are printed.';
+    if (json) output(JSON.stringify({ error: code, message }));
+    else console.error(`✗ ${knownMessage(message)}`);
     return code === 'USAGE' ? 2 : 1;
   } finally {
     closeDatabase();

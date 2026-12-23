@@ -74,6 +74,7 @@ export class SpotifyAuth {
       access_token: string;
       refresh_token?: string;
       expires_in: number;
+      scope?: string;
     };
     if (!b.access_token || !b.refresh_token || !Number.isFinite(b.expires_in) || b.expires_in <= 0)
       throw new Error('Invalid provider token response');
@@ -81,6 +82,7 @@ export class SpotifyAuth {
       accessToken: b.access_token,
       refreshToken: b.refresh_token!,
       expiresAt: Date.now() + b.expires_in * 1000,
+      ...(b.scope ? { scope: b.scope } : {}),
     });
   }
   async accessToken(force = false) {
@@ -117,6 +119,7 @@ export class SpotifyAuth {
       access_token?: string;
       refresh_token?: string;
       expires_in?: number;
+      scope?: string;
     };
     if (!r.ok) {
       if (b.error === 'invalid_grant') {
@@ -137,6 +140,7 @@ export class SpotifyAuth {
       accessToken: b.access_token,
       refreshToken: b.refresh_token ?? t.refreshToken,
       expiresAt: Date.now() + b.expires_in * 1000,
+      ...((b.scope ?? t.scope) ? { scope: b.scope ?? t.scope } : {}),
     });
     return b.access_token;
   }

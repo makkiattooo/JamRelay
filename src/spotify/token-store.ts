@@ -5,7 +5,13 @@ import {
   EncryptedCredentialStore,
   migrateLegacyCredentialStore,
 } from '../providers/credential-store.js';
-export type StoredToken = { accessToken: string; refreshToken: string; expiresAt: number };
+export type StoredToken = {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+  /** Granted permissions, as reported by Spotify. Unknown for older grants. */
+  scope?: string;
+};
 export class TokenStore {
   private key: Buffer;
   constructor(

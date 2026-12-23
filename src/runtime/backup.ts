@@ -9,7 +9,10 @@ import {
   lstat,
   writeFile,
 } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { pipeline } from 'node:stream/promises';
+import { APP_VERSION } from '../version.js';
 import path from 'node:path';
 import { openSqlite } from './sqlite.js';
 
@@ -27,9 +30,16 @@ export type ApplicationBackupResult = {
 export type ApplicationBackupSummary = {
   name: string;
   createdAt: string;
+  version: string;
   bytes: number;
   valid: boolean;
 };
+
+async function sha256(file: string) {
+  const hash = createHash('sha256');
+  await pipeline(createReadStream(file), hash);
+  return hash.digest('hex');
+}
 
 export async function createApplicationBackup(
   options: ApplicationBackupOptions,
@@ -58,6 +68,12 @@ export async function createApplicationBackup(
     await chmod(destination, 0o600);
     included.push({ name: file.name, bytes: (await stat(destination)).size });
   }
+  const hashed = await Promise.all(
+    included.map(async (file) => ({
+      ...file,
+      sha256: await sha256(path.join(outputDir, file.name)),
+    })),
+  );
   await writeFile(
     path.join(outputDir, 'manifest.json'),
     JSON.stringify(
@@ -65,8 +81,9 @@ export async function createApplicationBackup(
         format: 1,
         created_at: new Date().toISOString(),
         schema: 'application-consistent-sqlite-vacuum',
+        app_version: APP_VERSION,
         encryption_key_included: false,
-        files: included,
+        files: hashed,
       },
       null,
       2,
@@ -91,6 +108,7 @@ export async function listApplicationBackups(
       const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {
         created_at?: unknown;
         files?: unknown;
+        app_version?: unknown;
         encryption_key_included?: unknown;
       };
       const files = Array.isArray(manifest.files) ? manifest.files : [];
@@ -124,6 +142,7 @@ export async function listApplicationBackups(
       summaries.push({
         name: entry.name,
         createdAt: typeof manifest.created_at === 'string' ? manifest.created_at : 'unknown',
+        version: typeof manifest.app_version === 'string' ? manifest.app_version : 'unknown',
         bytes,
         valid:
           manifest.encryption_key_included === false &&
@@ -131,7 +150,13 @@ export async function listApplicationBackups(
           files.some((file: any) => file.name === 'jamrelay.db'),
       });
     } catch {
-      summaries.push({ name: entry.name, createdAt: 'unknown', bytes: 0, valid: false });
+      summaries.push({
+        name: entry.name,
+        createdAt: 'unknown',
+        version: 'unknown',
+        bytes: 0,
+        valid: false,
+      });
     }
   }
   return summaries.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20);
@@ -186,4 +211,58 @@ export async function restoreApplicationBackup(options: {
     restored.push(file.name);
   }
   return { restored, previousState: options.safetyDir };
+}
+
+/**
+ * Everything needed to decide whether a backup can be restored: the files match the manifest
+ * (and their checksums, recorded since 2.2.0), the database is intact and not from a newer release.
+ */
+export async function verifyApplicationBackup(backupDir: string, latestMigration: string) {
+  const directory = path.resolve(backupDir);
+  const name = path.basename(directory);
+  const summary = (await listApplicationBackups(path.dirname(directory))).find(
+    (entry) => entry.name === name,
+  );
+  const problems: string[] = [];
+  const files: Array<{ name: string; bytes: number; checksum: string }> = [];
+  let schema = 'unknown';
+  if (!summary) return { name, restorable: false, problems: ['No such backup.'], files, schema };
+  if (!summary.valid) problems.push('The files do not match the backup manifest.');
+  try {
+    const manifest = JSON.parse(await readFile(path.join(directory, 'manifest.json'), 'utf8'));
+    for (const file of manifest.files as Array<{ name: string; bytes: number; sha256?: string }>) {
+      const location = path.join(directory, path.basename(file.name));
+      const checksum = !file.sha256
+        ? 'not recorded'
+        : existsSync(location) && (await sha256(location)) === file.sha256
+          ? 'ok'
+          : 'MISMATCH';
+      if (checksum === 'MISMATCH') problems.push(`${file.name} changed since the backup.`);
+      files.push({ name: file.name, bytes: file.bytes, checksum });
+    }
+    const db = openSqlite(path.join(directory, 'jamrelay.db'), { readOnly: true });
+    try {
+      const check = db.prepare('PRAGMA integrity_check').get() as { integrity_check?: string };
+      if (check.integrity_check !== 'ok') problems.push('The database fails its integrity check.');
+      const newest = db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get() as {
+        version: string;
+      };
+      schema = newest.version;
+      if (schema > latestMigration)
+        problems.push('The backup comes from a newer JamRelay release. Update before restoring.');
+    } finally {
+      db.close();
+    }
+  } catch {
+    problems.push('The manifest or database cannot be read.');
+  }
+  return {
+    name,
+    createdAt: summary.createdAt,
+    version: summary.version,
+    schema,
+    restorable: problems.length === 0,
+    problems,
+    files,
+  };
 }

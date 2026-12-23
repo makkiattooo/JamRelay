@@ -91,7 +91,7 @@ describe('local operator CLI', () => {
   it('creates and lists a usable backup with no encryption keys in output', async () => {
     expect(await run('status')).toBe(0);
     expect(await run('backup', 'create')).toBe(0);
-    expect(await run('backup', 'list')).toBe(0);
+    expect(await run('backup', 'list', '--json')).toBe(0);
     expect(JSON.parse(lines.pop()!)[0].valid).toBe(true);
     expect(lines.join('')).not.toContain(process.env.TOKEN_ENCRYPTION_KEY);
   });

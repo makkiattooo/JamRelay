@@ -14,6 +14,7 @@ import {
   languagePrompt,
 } from '../src/cli/i18n/index.js';
 import { runCli } from '../src/cli.js';
+import { COMMANDS } from '../src/cli/commands.js';
 import { setup } from '../src/runtime/setup.js';
 import { readSettings, saveSettings } from '../src/runtime/installation.js';
 
@@ -180,10 +181,12 @@ it.each(languages)(
   async (lang) => {
     vi.stubEnv('JAMRELAY_LANGUAGE', lang);
     expect(await runCli(['--help'])).toBe(0);
-    expect(out.mock.calls.at(-1)?.[0]).toContain(translate('Run the MCP HTTP server', lang));
+    expect(out.mock.calls.at(-1)?.[0]).toContain(
+      COMMANDS.find((command) => command.name === 'start')!.summary[lang],
+    );
     expect(await runCli(['doctor', '--json'])).toBe(1);
     const result = JSON.parse(out.mock.calls.at(-1)![0]);
-    expect(Object.keys(result)).toEqual(['configuration', 'errors', 'warnings', 'ok']);
+    expect(Object.keys(result)).toEqual(['configuration', 'errors', 'warnings', 'ok', 'checks']);
     expect(result.errors.join(' ')).toContain('Configuration/path/database validation failed');
     expect(await runCli(['doctor'])).toBe(1);
     expect(out.mock.calls.at(-1)?.[0]).toContain(translate('Errors', lang));

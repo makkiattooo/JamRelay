@@ -165,7 +165,9 @@ it('updates only the masked input row while typing in the interactive TUI', asyn
     process.stdin.emit('keypress', 'b', { name: 'b' });
     process.stdin.emit('keypress', '\r', { name: 'return' });
     expect(await pending).toBe('ab');
-    expect(writes.filter((part) => part.includes('\u001b[2J'))).toHaveLength(1);
+    // Nothing is cleared: what was printed before stays on screen.
+    expect(writes.filter((part) => part.includes('\u001b[2J'))).toHaveLength(0);
+    expect(writes.join('')).not.toContain('\u001b[?1049h');
     expect(writes.join('')).toContain('••');
     expect(writes.join('')).not.toContain('ab');
   } finally {

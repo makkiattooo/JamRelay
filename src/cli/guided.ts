@@ -1739,8 +1739,8 @@ export async function onboard() {
               )) === 'retry';
           }
         } else if (choice === 'settings') {
-          const result = await (await import('../runtime/setup.js')).setup(false, true);
-          showPanel(w('settings'), result === 'locked' ? w('settingsLocked') : w('settingsSaved'));
+          await (await import('../runtime/setup.js')).setup(false, true);
+          showPanel(w('settings'), w('settingsSaved'));
           await pause();
         }
       }
