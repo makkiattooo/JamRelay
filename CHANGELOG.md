@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.2.0 — 2026-12-23
+
+The command line was rebuilt. See the [command reference](https://makkiattooo.github.io/JamRelay/reference/cli).
+
+### Fixed
+
+- Commands no longer run on a temporary screen, which erased their output when they ended.
+- Cancelling says that it cancelled and that nothing was saved.
+- A server running outside Docker starts again after its settings change instead of just exiting.
+- The update checks that the data archive can be read before the new release starts.
+
+### Added
+
+- A `jamrelay` command for Docker hosts (`scripts/install-host-cli.sh`), including a first installation with `jamrelay setup`.
+- `start`, `stop`, `restart`, `logs`, `health`, `doctor --fix`, `config show/get/set`, `connections inspect`, `backup inspect/verify`, `restore --dry-run`, `history status`, `cache status`, shell completion and help for every command.
+- A setup wizard that recognises existing installations, goes back a step and shows a review before saving.
+
+### Changed
+
+- Operator commands print readable text; scripts need `--json`.
+
 ## 2.1.1 — 2026-12-23
 
 ### Fixed

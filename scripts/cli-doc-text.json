@@ -1,0 +1,127 @@
+{
+  "title": {
+    "en": "Command line",
+    "pl": "Wiersz poleceń",
+    "de": "Befehlszeile",
+    "es": "Línea de comandos",
+    "fr": "Ligne de commande"
+  },
+  "intro": {
+    "en": "Every command starts with `jamrelay`. This page is generated from the command list the program itself uses, so it matches `jamrelay --help`.",
+    "pl": "Każda komenda zaczyna się od `jamrelay`. Stronę generuje ta sama lista komend, której używa program, więc zgadza się z `jamrelay --help`.",
+    "de": "Jeder Befehl beginnt mit `jamrelay`. Die Seite wird aus derselben Befehlsliste erzeugt, die das Programm benutzt, und entspricht `jamrelay --help`.",
+    "es": "Todos los comandos empiezan por `jamrelay`. Esta página se genera a partir de la misma lista que usa el programa, por lo que coincide con `jamrelay --help`.",
+    "fr": "Chaque commande commence par `jamrelay`. La page est générée à partir de la liste utilisée par le programme et correspond donc à `jamrelay --help`."
+  },
+  "head": {
+    "en": "Command | Purpose | Options",
+    "pl": "Komenda | Do czego służy | Opcje",
+    "de": "Befehl | Zweck | Optionen",
+    "es": "Comando | Función | Opciones",
+    "fr": "Commande | Rôle | Options"
+  },
+  "sections": [
+    {
+      "id": "global",
+      "title": {
+        "en": "Options for every command",
+        "pl": "Opcje wszystkich komend",
+        "de": "Optionen aller Befehle",
+        "es": "Opciones comunes",
+        "fr": "Options communes"
+      },
+      "body": {
+        "en": "`--help`, `--json` (machine-readable result on stdout), `--quiet` (errors only), `--verbose`, `--debug` (stack trace on failure), `--no-color`, `--yes` (answer the confirmation).",
+        "pl": "`--help`, `--json` (wynik dla programów na stdout), `--quiet` (tylko błędy), `--verbose`, `--debug` (ślad stosu przy błędzie), `--no-color`, `--yes` (potwierdzenie z góry).",
+        "de": "`--help`, `--json` (maschinenlesbares Ergebnis auf stdout), `--quiet` (nur Fehler), `--verbose`, `--debug` (Stacktrace bei Fehlern), `--no-color`, `--yes` (Bestätigung vorab).",
+        "es": "`--help`, `--json` (resultado legible por máquina en stdout), `--quiet` (solo errores), `--verbose`, `--debug` (traza en caso de fallo), `--no-color`, `--yes` (confirma de antemano).",
+        "fr": "`--help`, `--json` (résultat lisible par machine sur stdout), `--quiet` (erreurs seules), `--verbose`, `--debug` (trace en cas d’échec), `--no-color`, `--yes` (confirme d’avance)."
+      }
+    },
+    {
+      "id": "host",
+      "title": {
+        "en": "On a Docker host",
+        "pl": "Na serwerze z Dockerem",
+        "de": "Auf einem Docker-Host",
+        "es": "En un servidor con Docker",
+        "fr": "Sur un hôte Docker"
+      },
+      "body": {
+        "en": "Install the command once (Node.js 22.13 or later on the host). It handles `start`, `stop`, `restart`, `logs`, `status`, `doctor` and `update` itself and runs everything else inside the container. Run it again to repair it.\n\n```bash\nbash scripts/install-host-cli.sh ghcr.io/makkiattooo/jamrelay:<version>\n```\n\nIf the shell answers `command not found`, the command is not installed or its directory is not on `PATH`; the installer prints where it put it. On a machine without JamRelay, `jamrelay setup` creates a Docker deployment.",
+        "pl": "Zainstaluj komendę raz (na serwerze potrzebny Node.js 22.13+). Sama obsługuje `start`, `stop`, `restart`, `logs`, `status`, `doctor` i `update`, a pozostałe komendy uruchamia w kontenerze. Ponowne uruchomienie instalatora ją naprawia.\n\n```bash\nbash scripts/install-host-cli.sh ghcr.io/makkiattooo/jamrelay:<version>\n```\n\nJeśli powłoka odpowiada `command not found`, komenda nie jest zainstalowana albo jej katalog nie jest w `PATH`; instalator wypisuje, gdzie ją umieścił. Na maszynie bez JamRelay `jamrelay setup` tworzy wdrożenie Docker.",
+        "de": "Installieren Sie den Befehl einmal (Node.js 22.13+ auf dem Host). `start`, `stop`, `restart`, `logs`, `status`, `doctor` und `update` führt er selbst aus, alles andere im Container. Erneutes Ausführen repariert ihn.\n\n```bash\nbash scripts/install-host-cli.sh ghcr.io/makkiattooo/jamrelay:<version>\n```\n\nMeldet die Shell `command not found`, ist der Befehl nicht installiert oder sein Verzeichnis fehlt in `PATH`; das Installationsskript nennt den Ort. Ohne vorhandenes JamRelay legt `jamrelay setup` eine Docker-Installation an.",
+        "es": "Instale el comando una vez (Node.js 22.13+ en el servidor). Gestiona `start`, `stop`, `restart`, `logs`, `status`, `doctor` y `update`, y ejecuta el resto dentro del contenedor. Volver a ejecutar el instalador lo repara.\n\n```bash\nbash scripts/install-host-cli.sh ghcr.io/makkiattooo/jamrelay:<version>\n```\n\nSi la consola responde `command not found`, el comando no está instalado o su carpeta no está en `PATH`; el instalador indica dónde lo dejó. En una máquina sin JamRelay, `jamrelay setup` crea un despliegue con Docker.",
+        "fr": "Installez la commande une fois (Node.js 22.13+ sur l’hôte). Elle gère `start`, `stop`, `restart`, `logs`, `status`, `doctor` et `update`, et exécute le reste dans le conteneur. La réinstaller la répare.\n\n```bash\nbash scripts/install-host-cli.sh ghcr.io/makkiattooo/jamrelay:<version>\n```\n\nSi le shell répond `command not found`, la commande n’est pas installée ou son dossier manque dans `PATH` ; l’installateur indique où il l’a placée. Sans JamRelay existant, `jamrelay setup` crée un déploiement Docker."
+      }
+    },
+    {
+      "id": "running-setup",
+      "title": {
+        "en": "Setup",
+        "pl": "Instalacja",
+        "de": "Einrichtung",
+        "es": "Instalación",
+        "fr": "Installation"
+      },
+      "body": {
+        "en": "`jamrelay setup` recognises a new, unfinished, broken or working installation. A working one is changed only if you choose to. `Esc` goes back a step, `Ctrl+C` cancels and saves nothing. For automation use `jamrelay setup --yes` with settings in environment variables.",
+        "pl": "`jamrelay setup` rozpoznaje instalację nową, niedokończoną, uszkodzoną i działającą. Działającą zmienia tylko na Twoje życzenie. `Esc` cofa o krok, `Ctrl+C` przerywa bez zapisu. W automatyzacji użyj `jamrelay setup --yes` z ustawieniami w zmiennych środowiskowych.",
+        "de": "`jamrelay setup` erkennt neue, unvollständige, fehlerhafte und funktionierende Installationen. Eine funktionierende wird nur auf Wunsch geändert. `Esc` geht einen Schritt zurück, `Ctrl+C` bricht ohne Speichern ab. Für Automatisierung: `jamrelay setup --yes` mit Umgebungsvariablen.",
+        "es": "`jamrelay setup` reconoce una instalación nueva, incompleta, dañada u operativa. La operativa solo cambia si usted lo elige. `Esc` retrocede un paso y `Ctrl+C` cancela sin guardar. Para automatizar use `jamrelay setup --yes` con variables de entorno.",
+        "fr": "`jamrelay setup` reconnaît une installation neuve, inachevée, défectueuse ou fonctionnelle. Cette dernière n’est modifiée que sur votre choix. `Esc` revient d’une étape, `Ctrl+C` annule sans rien enregistrer. En automatisation, utilisez `jamrelay setup --yes` avec des variables d’environnement."
+      }
+    },
+    {
+      "id": "codes",
+      "title": {
+        "en": "Exit codes and scripts",
+        "pl": "Kody wyjścia i skrypty",
+        "de": "Exit-Codes und Skripte",
+        "es": "Códigos de salida y scripts",
+        "fr": "Codes de sortie et scripts"
+      },
+      "body": {
+        "en": "`0` success, `1` failure or not healthy, `2` wrong command or option, `130` cancelled. Results go to stdout, progress and errors to stderr. Without a terminal no question is asked: add `--yes` where a confirmation is needed.",
+        "pl": "`0` sukces, `1` błąd lub serwer niesprawny, `2` zła komenda lub opcja, `130` anulowano. Wyniki trafiają na stdout, postęp i błędy na stderr. Bez terminala program o nic nie pyta: dodaj `--yes`, gdy potrzebne jest potwierdzenie.",
+        "de": "`0` Erfolg, `1` Fehler oder nicht gesund, `2` falscher Befehl oder Option, `130` abgebrochen. Ergebnisse gehen auf stdout, Fortschritt und Fehler auf stderr. Ohne Terminal wird nichts gefragt: nötige Bestätigungen mit `--yes` geben.",
+        "es": "`0` correcto, `1` fallo o servidor no sano, `2` comando u opción incorrectos, `130` cancelado. Los resultados van a stdout; el progreso y los errores, a stderr. Sin terminal no se pregunta nada: añada `--yes` cuando haga falta confirmar.",
+        "fr": "`0` succès, `1` échec ou serveur défaillant, `2` commande ou option erronée, `130` annulé. Les résultats vont sur stdout, la progression et les erreurs sur stderr. Sans terminal, aucune question : ajoutez `--yes` quand une confirmation est requise."
+      }
+    },
+    {
+      "id": "diagnose",
+      "title": {
+        "en": "When something is wrong",
+        "pl": "Gdy coś nie działa",
+        "de": "Wenn etwas nicht geht",
+        "es": "Si algo falla",
+        "fr": "En cas de problème"
+      },
+      "body": {
+        "en": "`jamrelay doctor` checks settings, files, database, server, public address, Spotify and backups and says what to do. It changes nothing; `doctor --fix` applies safe repairs and reports them. `jamrelay logs --errors` shows recent errors.",
+        "pl": "`jamrelay doctor` sprawdza ustawienia, pliki, bazę, serwer, adres publiczny, Spotify i kopie i podpowiada rozwiązanie. Niczego nie zmienia; `doctor --fix` wykonuje bezpieczne naprawy i je wypisuje. `jamrelay logs --errors` pokazuje ostatnie błędy.",
+        "de": "`jamrelay doctor` prüft Einstellungen, Dateien, Datenbank, Server, öffentliche Adresse, Spotify und Sicherungen und nennt die Abhilfe. Er ändert nichts; `doctor --fix` führt sichere Reparaturen aus und meldet sie. `jamrelay logs --errors` zeigt die letzten Fehler.",
+        "es": "`jamrelay doctor` revisa ajustes, archivos, base de datos, servidor, dirección pública, Spotify y copias, y dice qué hacer. No cambia nada; `doctor --fix` aplica reparaciones seguras y las indica. `jamrelay logs --errors` muestra los errores recientes.",
+        "fr": "`jamrelay doctor` vérifie réglages, fichiers, base, serveur, adresse publique, Spotify et sauvegardes, et indique quoi faire. Il ne modifie rien ; `doctor --fix` applique des réparations sûres et les signale. `jamrelay logs --errors` affiche les erreurs récentes."
+      }
+    },
+    {
+      "id": "migrate",
+      "title": {
+        "en": "Coming from 2.1",
+        "pl": "Przejście z 2.1",
+        "de": "Umstieg von 2.1",
+        "es": "Desde la 2.1",
+        "fr": "Depuis la 2.1"
+      },
+      "body": {
+        "en": "- Bare `jamrelay config` still opens guided editing; `config show`, `get` and `set` are new.\n- Commands no longer clear the screen.\n- Human output of operator commands is now formatted text. Scripts must pass `--json`.\n- After updating a Docker host, run the installer above once so the host command matches the server.",
+        "pl": "- Samo `jamrelay config` nadal otwiera edycję krok po kroku; nowe są `config show`, `get` i `set`.\n- Komendy nie czyszczą już ekranu.\n- Wynik komend operatorskich to teraz czytelny tekst. Skrypty muszą dodać `--json`.\n- Po aktualizacji serwera z Dockerem uruchom raz powyższy instalator, aby komenda na hoście pasowała do serwera.",
+        "de": "- `jamrelay config` öffnet weiterhin die geführte Bearbeitung; neu sind `config show`, `get` und `set`.\n- Befehle löschen den Bildschirm nicht mehr.\n- Verwaltungsbefehle geben jetzt formatierten Text aus. Skripte müssen `--json` angeben.\n- Nach dem Update eines Docker-Hosts einmal das Installationsskript oben ausführen, damit der Host-Befehl zum Server passt.",
+        "es": "- `jamrelay config` sigue abriendo la edición guiada; `config show`, `get` y `set` son nuevos.\n- Los comandos ya no borran la pantalla.\n- La salida de los comandos de administración es ahora texto formateado. Los scripts deben usar `--json`.\n- Tras actualizar un servidor con Docker, ejecute una vez el instalador anterior para que el comando coincida con el servidor.",
+        "fr": "- `jamrelay config` ouvre toujours la modification guidée ; `config show`, `get` et `set` sont nouveaux.\n- Les commandes n’effacent plus l’écran.\n- Les commandes d’administration affichent désormais du texte mis en forme. Les scripts doivent passer `--json`.\n- Après la mise à jour d’un hôte Docker, relancez une fois l’installateur ci-dessus pour aligner la commande sur le serveur."
+      }
+    }
+  ]
+}

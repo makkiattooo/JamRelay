@@ -17,6 +17,8 @@ docker compose up -d
 
 Without Docker the commands are `jamrelay backup create`, `jamrelay backup list` and `jamrelay restore <name> --yes`. The replaced state is saved first, and a backup is made automatically before every database migration.
 
+`jamrelay backup verify <name>` checks that a backup can be restored, and `jamrelay restore <name> --dry-run` shows what a restore would replace. On a Docker host with the `jamrelay` command, `jamrelay restore <name>` asks, stops the server, restores and starts it again.
+
 ## Get a playlist back
 
 Ask your assistant to _undo the last change to this playlist_ or to _show its saved versions_. See [Versions and undo](../guide/playlists.md#versions-and-undo).

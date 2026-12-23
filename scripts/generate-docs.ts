@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
 import * as z from 'zod/v4';
 import { locales, type Locale } from '../docs/.vitepress/navigation.mts';
+import { COMMANDS, GROUPS, type Group } from '../src/cli/commands.js';
 import { LEGACY_TOOLS } from '../src/mcp/legacy-tools.js';
 import {
   getToolSecurityMetadata,
@@ -320,12 +321,39 @@ async function environmentPage(locale: Locale) {
   return [`# ${t.envTitle}`, '', t.envIntro, '', ...table(t.envHead!, rows)].join('\n');
 }
 
+const cliText = JSON.parse(await readFile(resolve(root, 'scripts/cli-doc-text.json'), 'utf8')) as {
+  title: Record<Locale, string>;
+  intro: Record<Locale, string>;
+  head: Record<Locale, string>;
+  sections: Array<{ id: string; title: Record<Locale, string>; body: Record<Locale, string> }>;
+};
+
+function cliPage(locale: Locale) {
+  const lines = [`# ${cliText.title[locale]}`, '', cliText.intro[locale], ''];
+  for (const group of Object.keys(GROUPS) as Group[])
+    lines.push(
+      `## ${GROUPS[group][locale]} {#${group}}`,
+      '',
+      ...table(
+        cliText.head[locale],
+        COMMANDS.filter((command) => command.group === group && !command.hidden).map(
+          (command) =>
+            `| \`jamrelay ${escape(command.usage ?? command.name).replaceAll('&lt;', '<')}\` | ${escape(command.summary[locale]).replaceAll('&lt;', '<')} | ${(command.flags ?? []).map((flag) => `\`${flag.replace(/=$/, ' …')}\``).join(' ')} |`,
+        ),
+      ),
+    );
+  for (const section of cliText.sections)
+    lines.push(`## ${section.title[locale]} {#${section.id}}`, '', section.body[locale], '');
+  return lines.join('\n');
+}
+
 for (const locale of locales) {
   const base = locale === 'en' ? docs : resolve(docs, locale);
   await mkdir(resolve(base, 'reference'), { recursive: true });
   for (const [name, content] of [
     ['tools', toolPage(locale)],
     ['environment', await environmentPage(locale)],
+    ['cli', cliPage(locale)],
   ] as const) {
     const path = resolve(base, 'reference', `${name}.md`);
     await writeFile(

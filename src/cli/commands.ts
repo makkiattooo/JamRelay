@@ -105,11 +105,11 @@ export const COMMANDS: Command[] = [
     group: 'setup',
     offline: true,
     summary: t(
-      'Show the configuration, or edit it with `config edit`',
-      'Pokaż konfigurację (edycja: `config edit`)',
-      'Konfiguration anzeigen (ändern: `config edit`)',
-      'Afficher la configuration (modifier : `config edit`)',
-      'Mostrar la configuración (editar: `config edit`)',
+      'Guided editing of the configuration (same as `config edit`)',
+      'Edycja konfiguracji krok po kroku (jak `config edit`)',
+      'Geführte Bearbeitung (wie `config edit`)',
+      'Modification guidée (comme `config edit`)',
+      'Edición guiada (igual que `config edit`)',
     ),
   },
   {
@@ -140,7 +140,6 @@ export const COMMANDS: Command[] = [
     name: 'config set',
     group: 'setup',
     usage: 'config set KEY VALUE',
-    offline: true,
     summary: t(
       'Change one setting after validating it',
       'Zmień jedno ustawienie po walidacji',
@@ -641,17 +640,6 @@ export const COMMANDS: Command[] = [
       'Hörverlauf: Abdeckung',
       'Historique d’écoute',
       'Historial de escucha',
-    ),
-  },
-  {
-    name: 'history sync',
-    group: 'data',
-    summary: t(
-      'Fetch new plays now',
-      'Pobierz nowe odsłuchy teraz',
-      'Neue Wiedergaben abrufen',
-      'Récupérer les nouvelles écoutes',
-      'Obtener nuevas reproducciones',
     ),
   },
   {

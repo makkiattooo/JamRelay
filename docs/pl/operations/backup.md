@@ -17,6 +17,8 @@ docker compose up -d
 
 Bez Dockera: `jamrelay backup create`, `jamrelay backup list`, `jamrelay restore <nazwa> --yes`. Zastępowany stan jest najpierw zapisywany, a przed każdą migracją bazy kopia powstaje automatycznie.
 
+`jamrelay backup verify <nazwa>` sprawdza, czy kopię da się przywrócić, a `jamrelay restore <nazwa> --dry-run` pokazuje, co przywracanie by zastąpiło. Na serwerze z Dockerem i komendą `jamrelay` polecenie `jamrelay restore <nazwa>` pyta o zgodę, zatrzymuje serwer, przywraca i uruchamia go ponownie.
+
 ## Odzyskaj playlistę
 
 Poproś asystenta, żeby _cofnął ostatnią zmianę tej playlisty_ albo _pokazał jej zapisane wersje_. Zobacz [Wersje i cofanie](../guide/playlists.md#versions-and-undo).

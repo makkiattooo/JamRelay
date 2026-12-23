@@ -1,27 +1,119 @@
 # Command line
 
-All commands start with `jamrelay`. In Docker: `docker compose exec jamrelay node dist/cli.js <command>`. Add `--json` to operator commands for machine-readable output.
+Every command starts with `jamrelay`. This page is generated from the command list the program itself uses, so it matches `jamrelay --help`.
 
-| Command                                      | Purpose                         |
-| -------------------------------------------- | ------------------------------- |
-| `setup [--yes]`                              | first configuration             |
-| `config`                                     | change settings safely          |
-| `config validate`                            | check settings without starting |
-| `owner password`                             | set the owner password          |
-| `onboard`                                    | management menu                 |
-| `connect provider spotify`                   | save Spotify app credentials    |
-| `connect client NAME`                        | instructions for an assistant   |
-| `connectivity`                               | public address setup and check  |
-| `start`                                      | run the server                  |
-| `status / doctor / diagnostics`              | health and problems             |
-| `connections list`                           | music accounts                  |
-| `clients list / show / permissions / revoke` | assistants and their access     |
-| `tools list`                                 | tools of the active profile     |
-| `jobs list / inspect / cancel / resume`      | background jobs                 |
-| `audit list`                                 | who changed what                |
-| `backup create / list, restore NAME --yes`   | backups                         |
-| `upgrade check`                              | what an upgrade would do        |
-| `update, rollback`                           | signed updates                  |
-| `version, --help`                            | version and help                |
+## Setup and configuration {#setup}
 
-`status` shows the version of the command and of the running server, the commit, the database version, the music accounts and how much listening history is recorded. `doctor` checks settings, port, database and public address and says what to do about each problem. `doctor` ends with an error code when something is wrong, so scripts can use it.
+| Command                         | Purpose                                                     | Options |
+| ------------------------------- | ----------------------------------------------------------- | ------- |
+| `jamrelay setup`                | Install or review the installation (safe to repeat)         | `--yes` |
+| `jamrelay config`               | Guided editing of the configuration (same as `config edit`) |         |
+| `jamrelay config show`          | All settings; secrets are masked                            |         |
+| `jamrelay config get KEY`       | Print one setting                                           |         |
+| `jamrelay config set KEY VALUE` | Change one setting after validating it                      |         |
+| `jamrelay config edit`          | Guided editing of the configuration                         |         |
+| `jamrelay config validate`      | Check the configuration                                     |         |
+| `jamrelay owner password`       | Set or change the owner password                            |         |
+| `jamrelay onboard`              | Management menu                                             |         |
+| `jamrelay connectivity`         | Configure or check public access                            |         |
+
+## Service and diagnostics {#service}
+
+| Command                       | Purpose                                         | Options                                                 |
+| ----------------------------- | ----------------------------------------------- | ------------------------------------------------------- |
+| `jamrelay start`              | Start the server                                |                                                         |
+| `jamrelay stop`               | Stop the server                                 |                                                         |
+| `jamrelay restart`            | Restart the server and wait until it is healthy |                                                         |
+| `jamrelay status`             | Operational overview                            |                                                         |
+| `jamrelay health`             | Is the server ready? Exit code 0 or 1           |                                                         |
+| `jamrelay logs`               | Server logs                                     | `--tail …` `--since …` `--follow` `--errors` `--grep …` |
+| `jamrelay doctor`             | Find problems; `--fix` repairs the safe ones    | `--fix`                                                 |
+| `jamrelay diagnostics`        | State details for troubleshooting               |                                                         |
+| `jamrelay audit list [COUNT]` | Recent changes made by clients                  |                                                         |
+| `jamrelay jobs list`          | Background tasks                                |                                                         |
+| `jamrelay jobs inspect ID`    | One task                                        |                                                         |
+| `jamrelay jobs cancel ID`     | Cancel a task                                   |                                                         |
+| `jamrelay jobs resume ID`     | Resume a task                                   |                                                         |
+
+## Music services and MCP clients {#connections}
+
+| Command                                 | Purpose                                     | Options                                         |
+| --------------------------------------- | ------------------------------------------- | ----------------------------------------------- |
+| `jamrelay connect provider spotify`     | Connect or re-authorize Spotify             |                                                 |
+| `jamrelay connect client NAME`          | Instructions for ChatGPT, Claude and others | `--verify`                                      |
+| `jamrelay connections list`             | Connected music accounts                    |                                                 |
+| `jamrelay connections inspect [ID]`     | Scopes, missing permissions and rate limits |                                                 |
+| `jamrelay clients list`                 | Registered MCP clients                      |                                                 |
+| `jamrelay clients show ID`              | One client                                  |                                                 |
+| `jamrelay clients permissions [set] ID` | See or change what a client may do          | `--permissions …` `--connections …` `--tools …` |
+| `jamrelay clients policy [set]`         | Default permissions for new clients         | `--permissions …` `--tools …`                   |
+| `jamrelay clients revoke ID`            | Remove a client’s access                    |                                                 |
+| `jamrelay tools list`                   | MCP tools offered to clients                |                                                 |
+
+## Updates {#updates}
+
+| Command                                           | Purpose                                              | Options                                                                                                                                     |
+| ------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jamrelay update`                                 | Install the latest release, with backup and rollback | `--check` `--dry-run` `--channel …` `--version …` `--docker` `--npm` `--source` `--stop …` `--start …` `--health …` `--refresh` `--offline` |
+| `jamrelay update history`                         | Past updates and rollbacks                           |                                                                                                                                             |
+| `jamrelay update register`                        | Tell the updater which installation to manage        | `--docker` `--npm` `--source` `--stop …` `--start …` `--health …`                                                                           |
+| `jamrelay update channel [stable\|beta\|nightly]` | Show or choose the release channel                   |                                                                                                                                             |
+| `jamrelay rollback`                               | Return to the previous version                       | `--restore-data`                                                                                                                            |
+| `jamrelay upgrade check`                          | Database migrations waiting to run                   |                                                                                                                                             |
+
+## Backups and data {#data}
+
+| Command                         | Purpose                                   | Options     |
+| ------------------------------- | ----------------------------------------- | ----------- |
+| `jamrelay backup create`        | Back up the database and credentials      |             |
+| `jamrelay backup list`          | Backups with size and state               |             |
+| `jamrelay backup inspect NAME`  | Contents of one backup                    |             |
+| `jamrelay backup verify [NAME]` | Check that a backup can be restored       |             |
+| `jamrelay restore NAME`         | Replace the data with a backup            | `--dry-run` |
+| `jamrelay history status`       | Listening history: coverage and freshness |             |
+| `jamrelay cache status`         | Cached catalogue data                     |             |
+
+## Information {#information}
+
+| Command                                          | Purpose                 | Options                                          |
+| ------------------------------------------------ | ----------------------- | ------------------------------------------------ |
+| `jamrelay info`                                  | Installation details    |                                                  |
+| `jamrelay version`                               | Installed version       |                                                  |
+| `jamrelay changelog`                             | Release notes           | `--latest` `--version …` `--refresh` `--offline` |
+| `jamrelay notices [read\|dismiss ID]`            | Project notices         | `--all` `--refresh` `--offline`                  |
+| `jamrelay notifications status\|enable\|disable` | Optional update hints   |                                                  |
+| `jamrelay completion bash\|zsh\|fish`            | Shell completion script |                                                  |
+| `jamrelay help [COMMAND]`                        | Help for a command      |                                                  |
+
+## Options for every command {#global}
+
+`--help`, `--json` (machine-readable result on stdout), `--quiet` (errors only), `--verbose`, `--debug` (stack trace on failure), `--no-color`, `--yes` (answer the confirmation).
+
+## On a Docker host {#host}
+
+Install the command once (Node.js 22.13 or later on the host). It handles `start`, `stop`, `restart`, `logs`, `status`, `doctor` and `update` itself and runs everything else inside the container. Run it again to repair it.
+
+```bash
+bash scripts/install-host-cli.sh ghcr.io/makkiattooo/jamrelay:<version>
+```
+
+If the shell answers `command not found`, the command is not installed or its directory is not on `PATH`; the installer prints where it put it. On a machine without JamRelay, `jamrelay setup` creates a Docker deployment.
+
+## Setup {#running-setup}
+
+`jamrelay setup` recognises a new, unfinished, broken or working installation. A working one is changed only if you choose to. `Esc` goes back a step, `Ctrl+C` cancels and saves nothing. For automation use `jamrelay setup --yes` with settings in environment variables.
+
+## Exit codes and scripts {#codes}
+
+`0` success, `1` failure or not healthy, `2` wrong command or option, `130` cancelled. Results go to stdout, progress and errors to stderr. Without a terminal no question is asked: add `--yes` where a confirmation is needed.
+
+## When something is wrong {#diagnose}
+
+`jamrelay doctor` checks settings, files, database, server, public address, Spotify and backups and says what to do. It changes nothing; `doctor --fix` applies safe repairs and reports them. `jamrelay logs --errors` shows recent errors.
+
+## Coming from 2.1 {#migrate}
+
+- Bare `jamrelay config` still opens guided editing; `config show`, `get` and `set` are new.
+- Commands no longer clear the screen.
+- Human output of operator commands is now formatted text. Scripts must pass `--json`.
+- After updating a Docker host, run the installer above once so the host command matches the server.
