@@ -655,7 +655,7 @@ export function registerTools(
               type: 'text',
               text: hasAccounts()
                 ? 'No music accounts are visible to this client. Ask the owner to authorize a provider account and approve its connection in this client OAuth grant.'
-                : 'No music accounts are configured. The owner should run jamrelay connect provider spotify (or another provider), authorize the music account, then reconnect this MCP client.',
+                : 'No music accounts are configured. The owner should run jamrelay connect provider spotify, authorize the music account, then reconnect this MCP client.',
             });
           }
           const structured = (result as any)?.structuredContent;

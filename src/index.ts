@@ -1,3 +1,4 @@
+import { getToolSecurityMetadata } from './mcp/tool-manifest.js';
 import { McpPermissionEngine } from './mcp/permissions.js';
 import { recordDiscovery } from './mcp/client-evidence.js';
 import express from 'express';
@@ -410,7 +411,12 @@ export function createApp(cfg: Config, provided?: Partial<AppDependencies>) {
     await registry.refreshAuthorization();
     const access = await authorized(req);
     if (access) await oauthStore.recordActivity(access.clientId);
-    if (access && req.body?.method === 'tools/call') {
+    // Unknown names go on to the MCP server, which reports them as unknown.
+    if (
+      access &&
+      req.body?.method === 'tools/call' &&
+      getToolSecurityMetadata(String(req.body.params?.name ?? ''))
+    ) {
       try {
         McpPermissionEngine.assert(access, String(req.body.params?.name ?? ''));
       } catch (error) {

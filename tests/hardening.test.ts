@@ -243,3 +243,10 @@ describe('migration checksums', () => {
     );
   });
 });
+
+it('reports an unknown tool as unknown, not as a missing permission', async () => {
+  const { rpc } = await server();
+  const { body } = await rpc('tools/call', { name: 'no_such_tool', arguments: {} });
+  expect(JSON.stringify(body)).toMatch(/not found|unknown/i);
+  expect(JSON.stringify(body)).not.toContain('PERMISSION_NOT_GRANTED');
+});

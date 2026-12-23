@@ -148,7 +148,7 @@ export function toApiError(error: unknown): ApiError {
     return new ApiError(
       409,
       'NO_MUSIC_ACCOUNTS',
-      'No music account is configured. The owner should run jamrelay connect provider spotify (or another provider), authorize their account, then approve the client connection again.',
+      'No music account is configured. The owner should run jamrelay connect provider spotify, authorize their account, then approve the client connection again.',
     );
   if (error instanceof Error && error.message === 'MUSIC_ACCOUNT_AUTH_REQUIRED')
     return new ApiError(
