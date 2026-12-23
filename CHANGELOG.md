@@ -15,6 +15,7 @@
 - Refused tool calls return the same error shape as failed ones.
 - An image built from a checkout with a strict umask starts again.
 - Calling a tool that does not exist says so instead of reporting a missing permission.
+- `restore` works right after a crash: it waits for the old lock to expire, and says when the server is still running.
 - `doctor` no longer reports a migration mismatch on databases created by older releases.
 - `status` checks the local server first, not only the public address.
 - The command line tests no longer depend on a fixed local port.

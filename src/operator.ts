@@ -56,7 +56,10 @@ export async function runOperator(
       if (!value || !words.includes('--yes')) throw new Error('USAGE');
       const { lockInstallation } = await import('./runtime/installation.js');
       const { restoreApplicationBackup } = await import('./runtime/backup.js');
-      const unlock = await lockInstallation(installationPaths().config);
+      // After a crash the old lock needs up to 30 seconds to expire, exactly when restore is needed.
+      const unlock = await lockInstallation(installationPaths().config, 40_000).catch(() => {
+        throw new Error('SERVER_RUNNING');
+      });
       try {
         const base = join(dataDir, 'backups');
         const restored = await restoreApplicationBackup({
@@ -383,6 +386,7 @@ export async function runOperator(
         'CANCELLED',
         'INVALID_JOB_STATE',
         'INVALID_OR_UNCERTAIN_JOB_STATE',
+        'SERVER_RUNNING',
       ].includes(error.message)
         ? error.message
         : 'OPERATOR_FAILED';
@@ -392,7 +396,9 @@ export async function runOperator(
         message: (json ? (s: string) => s : knownMessage)(
           code === 'USAGE'
             ? 'Usage: operator status | connections list | clients list/show ID/permissions [set] ID/revoke ID | clients policy [set --permissions CSV --tools all/CSV] | jobs list/inspect/cancel/resume ID | diagnostics | backup create/list | backup restore NAME --yes | upgrade check | config validate | tools list | audit list | version [--json]'
-            : 'Operation failed; verify configuration and local file permissions. No secrets are printed.',
+            : code === 'SERVER_RUNNING'
+              ? 'JamRelay is still running with this data. Stop it, then restore again.'
+              : 'Operation failed; verify configuration and local file permissions. No secrets are printed.',
         ),
       }),
     );
