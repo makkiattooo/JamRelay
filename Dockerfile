@@ -5,6 +5,12 @@ RUN npm ci --ignore-scripts
 COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build && npm prune --omit=dev --ignore-scripts
+COPY db/migrations ./db/migrations
+COPY assets ./assets
+COPY CHANGELOG.md LICENSE LICENSING.md README.md ./
+COPY .github/cli/notices.json ./.github/cli/notices.json
+# A checkout made with a strict umask must still be readable by the runtime user.
+RUN chmod -R a+rX package*.json dist db assets .github *.md LICENSE
 
 FROM node:22.22.0-bookworm-slim
 WORKDIR /app
@@ -19,10 +25,10 @@ ENV NODE_ENV=production JAMRELAY_INSTALL_MODE=docker JAMRELAY_CONFIG_PATH=/data/
 COPY --from=build /app/package*.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY db/migrations ./db/migrations
-COPY assets ./assets
-COPY CHANGELOG.md LICENSE LICENSING.md README.md ./
-COPY .github/cli/notices.json ./.github/cli/notices.json
+COPY --from=build /app/db ./db
+COPY --from=build /app/assets ./assets
+COPY --from=build /app/CHANGELOG.md /app/LICENSE /app/LICENSING.md /app/README.md ./
+COPY --from=build /app/.github ./.github
 RUN mkdir /data && chown node:node /data
 USER node
 EXPOSE 5267
