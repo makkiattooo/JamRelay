@@ -37,6 +37,13 @@ Talk to your assistant normally. It picks the tools; you do not need their names
 - "Queue something similar that I have not heard today."
 - "Turn on shuffle on the speaker in the kitchen."
 
+## Tempo and lyrics
+
+- "Which songs in my library are between 120 and 130 BPM?"
+- "Find calm songs in A minor in Road trip."
+- "How does the energy of my Party playlist change from start to end?"
+- "Show me the lyrics of Szampan by sanah."
+
 ## Good to know
 
-Spotify does not tell apps about skips, moods or tempo, and it no longer offers its own recommendations to them. JamRelay does not guess these. A request such as _"something calm"_ works best when you name artists, albums or playlists to choose from.
+Spotify does not tell apps about skips, moods or tempo, and it no longer offers its own recommendations to them. JamRelay does not guess skips. Tempo, key and mood come from [ReccoBeats](https://reccobeats.com), which does not know every recording; its BPM can be half or double what you would tap. A request such as _"something calm"_ works best when you name artists, albums or playlists to choose from.

@@ -55,6 +55,11 @@ export const TOOLS: Record<string, ToolSecurityMetadata> = {
   check_collection: read('catalog', 'library.read', 'library', { ...heavy, ...spotify }),
   remember_track: write('catalog', 'library.write', 'catalog', spotify),
 
+  get_audio_features: read('catalog', 'catalog.read', 'catalog', heavy),
+  get_lyrics: read('catalog', 'catalog.read', 'catalog'),
+  search_by_tempo: read('playlists', 'playlist.read', 'playlistRead', heavy),
+  enrich_playlist: read('playlists', 'playlist.read', 'playlistRead', heavy),
+
   get_playback: read('playback', 'playback.read', 'playback'),
   control_playback: write('playback', 'playback.control', 'playback', spotify),
   add_to_queue: write('playback', 'playback.control', 'playback', spotify),

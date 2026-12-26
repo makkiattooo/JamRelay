@@ -14,7 +14,9 @@
 | Assistant tokens                                                               | `mcp-oauth.json`            | only hashes               |
 | Listening history, taste data, preferences, playlist versions, jobs, audit log | `jamrelay.db`               | file permissions          |
 
-Nothing is sent anywhere except Spotify and, if you enable update checks, GitHub. Delete the data directory and revoke the app in your Spotify account to remove everything.
+Nothing is sent anywhere except Spotify, the two services below when you use their tools, and, if you enable update checks, GitHub.
+
+Tempo, key and lyrics are not available from Spotify, so the tools that need them ask two other free services: [ReccoBeats](https://reccobeats.com) gets ISRCs or Spotify track IDs, [LRCLIB](https://lrclib.net) gets artist, title and length. No account data or tokens go to them, nothing is sent until such a tool is used, and answers are cached in `jamrelay.db`. Delete the data directory and revoke the app in your Spotify account to remove everything.
 
 ## Limits
 

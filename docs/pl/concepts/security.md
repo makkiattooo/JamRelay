@@ -14,7 +14,9 @@
 | Tokeny asystentów                                                                        | `mcp-oauth.json`            | tylko skróty              |
 | Historia słuchania, dane o guście, preferencje, wersje playlist, zadania, dziennik zmian | `jamrelay.db`               | uprawnienia plików        |
 
-Nic nie trafia nigdzie poza Spotify i, jeśli włączysz sprawdzanie aktualizacji, GitHub. Aby usunąć wszystko, skasuj katalog danych i cofnij dostęp aplikacji na koncie Spotify.
+Nic nie trafia nigdzie poza Spotify, dwie usługi opisane niżej, gdy używasz ich narzędzi, i, jeśli włączysz sprawdzanie aktualizacji, GitHub.
+
+Spotify nie udostępnia tempa, tonacji ani tekstów, więc narzędzia, które ich potrzebują, pytają dwie inne darmowe usługi: [ReccoBeats](https://reccobeats.com) dostaje kody ISRC lub identyfikatory utworów Spotify, a [LRCLIB](https://lrclib.net) wykonawcę, tytuł i długość. Nie trafiają tam dane konta ani tokeny, nic nie jest wysyłane, dopóki takie narzędzie nie zostanie użyte, a odpowiedzi są zapamiętywane w `jamrelay.db`. Aby usunąć wszystko, skasuj katalog danych i cofnij dostęp aplikacji na koncie Spotify.
 
 ## Ograniczenia
 

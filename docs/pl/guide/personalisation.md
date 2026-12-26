@@ -27,7 +27,7 @@ Ocena od 0 do 1 łączy listy najczęściej słuchanych (30%), sympatię do arty
 
 ## Czego nie może wiedzieć
 
-Spotify nie zgłasza pominięć, a nowym aplikacjom nie daje gatunków, tempa, nastroju, podobnych artystów ani rekomendacji. JamRelay nie udaje, że je ma.
+Spotify nie zgłasza pominięć, a nowym aplikacjom nie daje gatunków, podobnych artystów ani rekomendacji. JamRelay nie udaje, że je ma. Tempo, tonacja i nastrój pochodzą z ReccoBeats i nie są częścią profilu gustu.
 
 ## Usuwanie
 

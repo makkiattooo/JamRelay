@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.0 — 2026-12-26
+
+### Added
+
+- `get_audio_features`, `search_by_tempo` and `enrich_playlist`: tempo, key, energy and mood from [ReccoBeats](https://reccobeats.com).
+- `get_lyrics`: plain and time-stamped lyrics from [LRCLIB](https://lrclib.net).
+- These tools send ISRCs or Spotify IDs to ReccoBeats, and artist, title and duration to LRCLIB. Answers are cached in the state database.
+
 ## 2.2.1 — 2026-12-23
 
 ### Fixed

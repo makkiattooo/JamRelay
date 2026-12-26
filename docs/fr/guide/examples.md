@@ -37,6 +37,13 @@ Parlez normalement à votre assistant. C’est lui qui choisit les outils ; vous
 - « Mets dans la file quelque chose de semblable que je n’ai pas entendu aujourd’hui. »
 - « Active la lecture aléatoire sur l’enceinte de la cuisine. »
 
+## Tempo et paroles
+
+- « Quels titres de ma bibliothèque sont entre 120 et 130 BPM ? »
+- « Trouve dans Road trip des titres calmes en la mineur. »
+- « Comment évolue l’énergie de ma playlist Fête du début à la fin ? »
+- « Montre-moi les paroles de Szampan de sanah. »
+
 ## Bon à savoir
 
-Spotify n’informe pas les applications des titres passés, des ambiances ou des tempos, et ne leur propose plus ses propres recommandations. JamRelay ne les devine pas. Une demande comme _« quelque chose de calme »_ fonctionne mieux si vous nommez des artistes, des albums ou des playlists parmi lesquels choisir.
+Spotify n’informe pas les applications des titres passés, des ambiances ou des tempos, et ne leur propose plus ses propres recommandations. JamRelay ne devine pas les titres passés. Le tempo, la tonalité et l’ambiance viennent de [ReccoBeats](https://reccobeats.com), qui ne connaît pas tous les enregistrements ; son BPM peut être la moitié ou le double de celui que vous battriez. Une demande comme _« quelque chose de calme »_ fonctionne mieux si vous nommez des artistes, des albums ou des playlists parmi lesquels choisir.

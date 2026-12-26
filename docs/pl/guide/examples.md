@@ -37,6 +37,13 @@ Rozmawiaj z asystentem normalnie. Sam dobiera narzędzia, nie musisz znać ich n
 - „Dodaj do kolejki coś podobnego, co dziś jeszcze nie grało.”
 - „Włącz odtwarzanie losowe na głośniku w kuchni.”
 
+## Tempo i teksty
+
+- „Które utwory w mojej bibliotece mają od 120 do 130 BPM?”
+- „Znajdź w Road trip spokojne utwory w a-moll.”
+- „Jak zmienia się energia playlisty Impreza od początku do końca?”
+- „Pokaż tekst utworu Szampan sanah.”
+
 ## Dobrze wiedzieć
 
-Spotify nie mówi aplikacjom o pominiętych utworach, nastroju ani tempie i nie udostępnia im już własnych rekomendacji. JamRelay tego nie zgaduje. Prośba w rodzaju _„coś spokojnego”_ działa najlepiej, gdy podasz artystów, albumy albo playlisty, z których ma wybierać.
+Spotify nie mówi aplikacjom o pominiętych utworach, nastroju ani tempie i nie udostępnia im już własnych rekomendacji. JamRelay nie zgaduje pominięć. Tempo, tonacja i nastrój pochodzą z [ReccoBeats](https://reccobeats.com), które nie zna każdego nagrania; jego BPM bywa o połowę mniejsze lub dwa razy większe niż to, które byś wystukał. Prośba w rodzaju _„coś spokojnego”_ działa najlepiej, gdy podasz artystów, albumy albo playlisty, z których ma wybierać.
