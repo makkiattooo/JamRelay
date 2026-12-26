@@ -27,7 +27,7 @@ A score from 0 to 1 combines top lists (30%), liking of the artist (25%), record
 
 ## What it cannot know
 
-Spotify does not report skips, and does not give new apps genres, tempo, mood, similar artists or recommendations. JamRelay does not pretend to have them.
+Spotify does not report skips, and does not give new apps genres, similar artists or recommendations. JamRelay does not pretend to have them. Tempo, key and mood come from ReccoBeats and are not part of the taste profile.
 
 ## Delete it
 

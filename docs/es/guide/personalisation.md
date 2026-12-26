@@ -27,7 +27,7 @@ Una puntuación de 0 a 1 combina las listas de lo más escuchado (30 %), cuánto
 
 ## Qué no puede saber
 
-Spotify no informa de las canciones que saltas, y no da a las aplicaciones nuevas géneros, tempo, estado de ánimo, artistas similares ni recomendaciones. JamRelay no finge tenerlos.
+Spotify no informa de las canciones que saltas, y no da a las aplicaciones nuevas géneros, artistas similares ni recomendaciones. JamRelay no finge tenerlos. El tempo, la tonalidad y el estado de ánimo vienen de ReccoBeats y no forman parte del perfil de gustos.
 
 ## Borrarlo
 

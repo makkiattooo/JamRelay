@@ -27,7 +27,7 @@ Un score de 0 à 1 combine les classements les plus écoutés (30 %), votre atta
 
 ## Ce qu’il ne peut pas savoir
 
-Spotify ne signale pas les titres passés et ne donne pas aux nouvelles applications les genres, le tempo, l’ambiance, les artistes similaires ni les recommandations. JamRelay ne prétend pas les avoir.
+Spotify ne signale pas les titres passés et ne donne pas aux nouvelles applications les genres, les artistes similaires ni les recommandations. JamRelay ne prétend pas les avoir. Le tempo, la tonalité et l’ambiance viennent de ReccoBeats et ne font pas partie du profil de goûts.
 
 ## Le supprimer
 

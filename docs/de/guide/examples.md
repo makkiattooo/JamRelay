@@ -37,6 +37,13 @@ Sprich ganz normal mit deinem Assistenten. Er wählt die Tools aus; du musst ihr
 - „Setz etwas Ähnliches in die Warteschlange, das ich heute noch nicht gehört habe.“
 - „Schalte die Zufallswiedergabe auf dem Lautsprecher in der Küche ein.“
 
+## Tempo und Liedtexte
+
+- „Welche Titel in meiner Bibliothek haben 120 bis 130 BPM?“
+- „Finde in Road trip ruhige Titel in a-Moll.“
+- „Wie verändert sich die Energie meiner Party-Playlist vom Anfang bis zum Ende?“
+- „Zeig mir den Text von Szampan von sanah.“
+
 ## Gut zu wissen
 
-Spotify teilt Apps nichts über übersprungene Titel, Stimmungen oder Tempo mit und bietet ihnen auch keine eigenen Empfehlungen mehr an. JamRelay rät diese Dinge nicht. Eine Bitte wie _„etwas Ruhiges“_ funktioniert am besten, wenn du Künstler, Alben oder Playlists nennst, aus denen ausgewählt werden soll.
+Spotify teilt Apps nichts über übersprungene Titel, Stimmungen oder Tempo mit und bietet ihnen auch keine eigenen Empfehlungen mehr an. JamRelay rät nicht, was übersprungen wurde. Tempo, Tonart und Stimmung stammen von [ReccoBeats](https://reccobeats.com), das nicht jede Aufnahme kennt; die BPM können halb oder doppelt so hoch sein wie mitgeklopft. Eine Bitte wie _„etwas Ruhiges“_ funktioniert am besten, wenn du Künstler, Alben oder Playlists nennst, aus denen ausgewählt werden soll.

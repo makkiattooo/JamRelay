@@ -37,6 +37,13 @@ Habla con tu asistente con normalidad. Él elige las herramientas; no necesitas 
 - «Pon en la cola algo parecido que no haya escuchado hoy».
 - «Activa la reproducción aleatoria en el altavoz de la cocina».
 
+## Tempo y letras
+
+- «¿Qué canciones de mi biblioteca tienen entre 120 y 130 BPM?»
+- «Busca en Road trip canciones tranquilas en la menor».
+- «¿Cómo cambia la energía de mi playlist Fiesta de principio a fin?»
+- «Muéstrame la letra de Szampan de sanah».
+
 ## Conviene saber
 
-Spotify no informa a las aplicaciones de las canciones que saltas, del estado de ánimo ni del tempo, y ya no les ofrece sus propias recomendaciones. JamRelay no adivina estas cosas. Una petición como _«algo tranquilo»_ funciona mejor cuando indicas artistas, álbumes o playlists entre los que elegir.
+Spotify no informa a las aplicaciones de las canciones que saltas, del estado de ánimo ni del tempo, y ya no les ofrece sus propias recomendaciones. JamRelay no adivina qué canciones saltas. El tempo, la tonalidad y el estado de ánimo vienen de [ReccoBeats](https://reccobeats.com), que no conoce todas las grabaciones; sus BPM pueden ser la mitad o el doble de los que marcarías. Una petición como _«algo tranquilo»_ funciona mejor cuando indicas artistas, álbumes o playlists entre los que elegir.

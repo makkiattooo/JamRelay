@@ -102,7 +102,7 @@ describe('tool catalog', () => {
       return JSON.stringify(result).length;
     };
     // 2.0 needed 64 kB for its 96 tools.
-    expect(await size('all')).toBeLessThan(54_000);
+    expect(await size('all')).toBeLessThan(56_000);
     expect(await size('essential')).toBeLessThan(30_000);
   });
   it('refuses unknown parameters everywhere', () => {

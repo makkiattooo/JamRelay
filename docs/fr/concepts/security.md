@@ -14,7 +14,9 @@
 | Jetons des assistants                                                                              | `mcp-oauth.json`            | seulement des empreintes (hashes) |
 | Historique d’écoute, données de goûts, préférences, versions de playlists, tâches, journal d’audit | `jamrelay.db`               | permissions de fichiers           |
 
-Rien n’est envoyé ailleurs qu’à Spotify et, si vous activez la recherche de mises à jour, à GitHub. Supprimez le répertoire de données et révoquez l’application dans votre compte Spotify pour tout effacer.
+Rien n’est envoyé ailleurs qu’à Spotify, aux deux services ci-dessous quand vous utilisez leurs outils et, si vous activez la recherche de mises à jour, à GitHub.
+
+Spotify ne fournit ni le tempo, ni la tonalité, ni les paroles : les outils qui en ont besoin interrogent donc deux autres services gratuits. [ReccoBeats](https://reccobeats.com) reçoit les codes ISRC ou les identifiants de titres Spotify, [LRCLIB](https://lrclib.net) l’artiste, le titre et la durée. Aucune donnée de compte ni jeton ne leur est transmis, rien n’est envoyé tant qu’un de ces outils n’est pas utilisé, et les réponses sont mises en cache dans `jamrelay.db`. Supprimez le répertoire de données et révoquez l’application dans votre compte Spotify pour tout effacer.
 
 ## Limites
 

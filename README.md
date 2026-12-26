@@ -26,7 +26,7 @@ Then [approve Spotify access](docs/guide/spotify.md) and [connect your assistant
 
 ## What you get
 
-- 43 tools for search, discographies, library, playlists, playback and listening history
+- 47 tools for search, discographies, library, playlists, playback, listening history, tempo, key and lyrics
 - Playlist edits you see before they are written, checked afterwards and undone on request
 - Rankings, mixes and next-track suggestions from your own listening, each with its reasons
 - Per-assistant permissions, safe mode and an audit log

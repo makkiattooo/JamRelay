@@ -27,7 +27,7 @@ Eine Bewertung von 0 bis 1 kombiniert Top-Listen (30 %), Vorliebe für den Küns
 
 ## Was es nicht wissen kann
 
-Spotify meldet keine übersprungenen Titel und gibt neuen Apps weder Genres noch Tempo, Stimmung, ähnliche Künstler oder Empfehlungen. JamRelay tut nicht so, als hätte es sie.
+Spotify meldet keine übersprungenen Titel und gibt neuen Apps weder Genres noch ähnliche Künstler oder Empfehlungen. JamRelay tut nicht so, als hätte es sie. Tempo, Tonart und Stimmung stammen von ReccoBeats und gehören nicht zum Geschmacksprofil.
 
 ## Löschen
 
