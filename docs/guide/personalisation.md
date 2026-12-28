@@ -15,11 +15,21 @@ Spotify returns up to 50 plays per page. JamRelay walks older cursors (up to 25 
 
 Use `get_listening_history` with `since` (inclusive), `until` (exclusive) and `time_zone` for local calendar buckets (day, month, hour of day). Artist rankings credit every artist once per play by default; select `artist_credit: primary` for primary-only counts. Tracks consolidate known ISRCs or canonical IDs by default; select `track_grouping: release` for exact track IDs. The window counts matching observed plays, while coverage describes the whole collection. Actual listening time and skips are not provided by the recently played endpoint.
 
-## Playback telemetry
+## Listening analytics
 
-JamRelay separately samples Spotify playback progress every 5 seconds while playing, more slowly when paused or idle. It records estimated listening milliseconds, sessions, probable skips, likely completions, repeats, pauses, resumes, seeks, device changes and monitoring gaps. It never adds telemetry sessions to the Spotify play count. Device identifiers are hashed per account; device names are not stored.
+Version 2.4 uses the local database, not continuous playback polling. Use `get_listening_history` with `view: analytics`, `analytics_source: combined|history|imported`, `analytics_sort: plays|time` and any normal date, artist or track filter. Groups: track, artist, album, artist_pair, day, week, month, year, hour, weekday, platform, playlist, duration (minute bins labelled in seconds), decade. Reports include unique items, new discoveries within the observed collection, daily records, streaks, concentration, monthly trends and a Monday–Sunday hourly heatmap. Platform and release decade depend on available metadata. `listened_ms` is measured export time only; nominal track duration is not listening time. Record counts are not billable streams. `min_imported_ms` filters imported records only. Set `JAMRELAY_ANALYTICS_TIME_ZONE` to an IANA zone; an explicit query zone overrides it.
 
-Query `get_listening_history` with `view: telemetry`, optionally `group_by: track`, `artist`, `album`, `day`, `month`, `hour` or `device`; without grouping it returns individual sessions. The same date/time-zone and pagination filters apply. The session counters are not Spotify stream counts. `listened_ms` is a conservative estimate from observed progress, not the track duration. Short events between samples, offline activity and the unobserved parts of transitions or seeks cannot be recovered; skips and completions are inferred, not confirmed. Collection starts after the feature is running. Set `JAMRELAY_TELEMETRY_SECONDS=0` to disable collection or choose an interval from 5 to 60 seconds. Existing data remains queryable.
+Request Extended Streaming History from Spotify's privacy page, extract the JSON on your own machine and import each audio file locally. No credentials, account names, IPs, user agents or skip flags are stored; nothing is sent to Spotify. For Docker, use a file inside the container (for example a file in its data volume). For a preview and then an import:
+
+```bash
+jamrelay history import spotify-default /data/Streaming_History_Audio_0.json --dry-run
+jamrelay history import spotify-default /data/Streaming_History_Audio_0.json --authoritative --yes
+jamrelay history analytics spotify-default artist 30 Europe/Warsaw combined plays
+```
+
+Only use `--authoritative` for intact, unfiltered export files. Combined analytics then uses their inclusive timestamp spans in preference to API records, with a reported suppressed-record count. This avoids counting the same plays from both sources, but does not prove complete coverage. A file with rejected music rows cannot register a span. Without that flag data is visible in the imported view; neither source is deleted. Reimporting identical records is safe. Each file is limited to 128 MiB. The import counts export entries, including short ones unless filtered. Use `--json` for machine output, or `jamrelay onboard` → Listening analytics for reports and import previews.
+
+Live playback sampling is retired; existing `view: telemetry` data remains readable and the old interval setting is ignored.
 
 ## How a score is made
 

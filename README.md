@@ -29,6 +29,7 @@ Then [approve Spotify access](docs/guide/spotify.md) and [connect your assistant
 - 47 tools for search, discographies, library, playlists, playback, listening history, tempo, key and lyrics
 - Playlist edits you see before they are written, checked afterwards and undone on request
 - Rankings, mixes and next-track suggestions from your own listening, each with its reasons
+- [Local listening analytics](docs/guide/personalisation.md), extended Spotify history import, activity heatmaps and listening records without ongoing playback polling
 - Per-assistant permissions, safe mode and an audit log
 - Encrypted Spotify tokens, no telemetry
 - Backup, restore and signed updates with rollback

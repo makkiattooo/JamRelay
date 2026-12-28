@@ -63,15 +63,17 @@ Todos los comandos empiezan por `jamrelay`. Esta página se genera a partir de l
 
 ## Copias y datos {#data}
 
-| Comando                         | Función                          | Opciones    |
-| ------------------------------- | -------------------------------- | ----------- |
-| `jamrelay backup create`        | Copiar base y credenciales       |             |
-| `jamrelay backup list`          | Lista de copias                  |             |
-| `jamrelay backup inspect NAME`  | Contenido de una copia           |             |
-| `jamrelay backup verify [NAME]` | Comprobar que se puede restaurar |             |
-| `jamrelay restore NAME`         | Restaurar desde una copia        | `--dry-run` |
-| `jamrelay history status`       | Historial de escucha             |             |
-| `jamrelay cache status`         | Datos en caché                   |             |
+| Comando                                                                      | Función                                              | Opciones                      |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------- |
+| `jamrelay backup create`                                                     | Copiar base y credenciales                           |                               |
+| `jamrelay backup list`                                                       | Lista de copias                                      |                               |
+| `jamrelay backup inspect NAME`                                               | Contenido de una copia                               |                               |
+| `jamrelay backup verify [NAME]`                                              | Comprobar que se puede restaurar                     |                               |
+| `jamrelay restore NAME`                                                      | Restaurar desde una copia                            | `--dry-run`                   |
+| `jamrelay history analytics [ACCOUNT] [GROUP] [DAYS] [ZONE] [SOURCE] [SORT]` | Estadísticas locales y clasificaciones               |                               |
+| `jamrelay history import ACCOUNT FILE`                                       | Importar localmente el historial ampliado de Spotify | `--dry-run` `--authoritative` |
+| `jamrelay history status`                                                    | Historial de escucha                                 |                               |
+| `jamrelay cache status`                                                      | Datos en caché                                       |                               |
 
 ## Información {#information}
 

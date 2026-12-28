@@ -63,15 +63,17 @@ Every command starts with `jamrelay`. This page is generated from the command li
 
 ## Backups and data {#data}
 
-| Command                         | Purpose                                   | Options     |
-| ------------------------------- | ----------------------------------------- | ----------- |
-| `jamrelay backup create`        | Back up the database and credentials      |             |
-| `jamrelay backup list`          | Backups with size and state               |             |
-| `jamrelay backup inspect NAME`  | Contents of one backup                    |             |
-| `jamrelay backup verify [NAME]` | Check that a backup can be restored       |             |
-| `jamrelay restore NAME`         | Replace the data with a backup            | `--dry-run` |
-| `jamrelay history status`       | Listening history: coverage and freshness |             |
-| `jamrelay cache status`         | Cached catalogue data                     |             |
+| Command                                                                      | Purpose                                             | Options                       |
+| ---------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------- |
+| `jamrelay backup create`                                                     | Back up the database and credentials                |                               |
+| `jamrelay backup list`                                                       | Backups with size and state                         |                               |
+| `jamrelay backup inspect NAME`                                               | Contents of one backup                              |                               |
+| `jamrelay backup verify [NAME]`                                              | Check that a backup can be restored                 |                               |
+| `jamrelay restore NAME`                                                      | Replace the data with a backup                      | `--dry-run`                   |
+| `jamrelay history analytics [ACCOUNT] [GROUP] [DAYS] [ZONE] [SOURCE] [SORT]` | Local listening analytics and rankings              |                               |
+| `jamrelay history import ACCOUNT FILE`                                       | Import a Spotify extended history JSON file locally | `--dry-run` `--authoritative` |
+| `jamrelay history status`                                                    | Listening history: coverage and freshness           |                               |
+| `jamrelay cache status`                                                      | Cached catalogue data                               |                               |
 
 ## Information {#information}
 

@@ -13,11 +13,19 @@ JamRelay clasifica la música según lo que ha visto de lo que escuchas. Todo se
 
 Spotify devuelve hasta 50 reproducciones por página. JamRelay recorre otras páginas (hasta 25 por consulta) y comprueba la coincidencia con el historial guardado. La primera consulta tras actualizar también intenta recuperar datos anteriores disponibles. La retención del proveedor puede impedir un historial completo. Ajusta el intervalo con `JAMRELAY_SYNC_MINUTES`; `0` desactiva la lectura en segundo plano.
 
-## Telemetría de reproducción
+## Estadísticas de escucha
 
-JamRelay mide el progreso cada 5 segundos durante la reproducción, con menos frecuencia en pausa o inactividad. Registra tiempo estimado, sesiones, saltos y finales probables, repeticiones, pausas, reanudaciones, desplazamientos, cambios de dispositivo y lagunas. No modifica el recuento de reproducciones de Spotify. Los identificadores de dispositivo se cifran mediante hash por cuenta; no se guardan nombres.
+La versión 2.4 utiliza datos locales sin consultar el reproductor continuamente. Usa `get_listening_history` con `view: analytics`, `analytics_source: combined|history|imported`, `analytics_sort: plays|time` y los filtros habituales. Grupos: track, artist, album, artist_pair, day, week, month, year, hour, weekday, platform, playlist, duration, decade. Informes: pistas únicas, descubrimientos, récords, rachas, concentración, tendencias mensuales y mapa horario de lunes a domingo. `listened_ms` procede solo de la exportación; la duración nominal no es el tiempo de escucha. `min_imported_ms` filtra entradas importadas. `JAMRELAY_ANALYTICS_TIME_ZONE` define la zona IANA.
 
-Consulta `get_listening_history` con `view: telemetry` y opcionalmente `group_by: track`, `artist`, `album`, `day`, `month`, `hour` o `device`. `listened_ms` es una estimación, no la duración de la pista. Los eventos no observados y la actividad sin conexión quedan desconocidos. La medición empieza al activar la función; `JAMRELAY_TELEMETRY_SECONDS=0` la desactiva, o puedes elegir entre 5 y 60 segundos. Los datos existentes siguen disponibles.
+Descarga el historial ampliado de Spotify e importa cada JSON de audio localmente (ruta accesible en el contenedor Docker). No se guardan nombres de cuenta, IP, agentes de usuario ni indicadores de salto.
+
+```bash
+jamrelay history import spotify-default /data/Streaming_History_Audio_0.json --dry-run
+jamrelay history import spotify-default /data/Streaming_History_Audio_0.json --authoritative --yes
+jamrelay history analytics spotify-default artist 30 Europe/Madrid combined plays
+```
+
+Usa `--authoritative` solo para archivos completos sin filtrar: sus intervalos sustituyen los registros API solapados en el informe sin borrarlos. Una entrada musical rechazada impide registrar su intervalo. En otro caso, consulta imported. Repetir importaciones es seguro; máximo 128 MiB por archivo. Los eventos cortos cuentan salvo filtrado. Usa `--json` o `jamrelay onboard` → Estadísticas de escucha. La telemetría continua se ha retirado y los datos anteriores siguen accesibles.
 
 ## Cómo se calcula una puntuación
 

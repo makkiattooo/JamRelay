@@ -384,7 +384,7 @@ export function createApp(cfg: Config, provided?: Partial<AppDependencies>) {
   const services = createServices(registry, new TrackResolver(safeClient), {
     logger,
     syncMinutes: cfg.JAMRELAY_SYNC_MINUTES,
-    telemetrySeconds: cfg.JAMRELAY_TELEMETRY_SECONDS,
+    telemetrySeconds: 0,
   });
   const mcpHandler = createMcpHandler(
     () => {
@@ -555,7 +555,6 @@ export async function startServer(
   );
   jobRunner.start();
   if (cfg.JAMRELAY_SYNC_MINUTES) services.taste.start();
-  services.telemetry.start();
   const server = app.listen(cfg.PORT, cfg.HOST, () =>
     logger.info(
       { event: 'startup', host: cfg.HOST, port: cfg.PORT },

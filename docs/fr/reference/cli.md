@@ -63,15 +63,17 @@ Chaque commande commence par `jamrelay`. La page est générée à partir de la 
 
 ## Sauvegardes et données {#data}
 
-| Commande                        | Rôle                                       | Options     |
-| ------------------------------- | ------------------------------------------ | ----------- |
-| `jamrelay backup create`        | Sauvegarder base et identifiants           |             |
-| `jamrelay backup list`          | Liste des sauvegardes                      |             |
-| `jamrelay backup inspect NAME`  | Contenu d’une sauvegarde                   |             |
-| `jamrelay backup verify [NAME]` | Vérifier qu’une sauvegarde est restaurable |             |
-| `jamrelay restore NAME`         | Restaurer depuis une sauvegarde            | `--dry-run` |
-| `jamrelay history status`       | Historique d’écoute                        |             |
-| `jamrelay cache status`         | Données en cache                           |             |
+| Commande                                                                     | Rôle                                            | Options                       |
+| ---------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------- |
+| `jamrelay backup create`                                                     | Sauvegarder base et identifiants                |                               |
+| `jamrelay backup list`                                                       | Liste des sauvegardes                           |                               |
+| `jamrelay backup inspect NAME`                                               | Contenu d’une sauvegarde                        |                               |
+| `jamrelay backup verify [NAME]`                                              | Vérifier qu’une sauvegarde est restaurable      |                               |
+| `jamrelay restore NAME`                                                      | Restaurer depuis une sauvegarde                 | `--dry-run`                   |
+| `jamrelay history analytics [ACCOUNT] [GROUP] [DAYS] [ZONE] [SOURCE] [SORT]` | Statistiques locales et classements             |                               |
+| `jamrelay history import ACCOUNT FILE`                                       | Importer localement l’historique Spotify étendu | `--dry-run` `--authoritative` |
+| `jamrelay history status`                                                    | Historique d’écoute                             |                               |
+| `jamrelay cache status`                                                      | Données en cache                                |                               |
 
 ## Informations {#information}
 

@@ -1,5 +1,12 @@
 import { selectPermissions, parsePolicy, parseTools } from './cli/permissions.js';
 import { runningServer } from './cli/network-context.js';
+import {
+  ANALYTICS_GROUPS,
+  listeningReport,
+  type AnalyticsGroup,
+  type AnalyticsSource,
+} from './analytics/report.js';
+import { importSpotifyFile, importCoverage } from './analytics/import.js';
 import { historyCoverage } from './taste/history.js';
 import { listSyncedConnections, syncStatus } from './taste/sync.js';
 import { effectiveBaseUrl, localBaseUrl } from './config.js';
@@ -28,6 +35,7 @@ import {
   listApplicationBackups,
   verifyApplicationBackup,
 } from './runtime/backup.js';
+import { formatAnalytics } from './cli/analytics.js';
 import { describe } from './cli/output.js';
 import { readSettings } from './runtime/installation.js';
 
@@ -295,10 +303,50 @@ export async function runOperator(
     let result: unknown;
     if (group === 'connections' && action === 'inspect')
       result = await inspectConnections(credentialPath, value);
-    else if (group === 'history' && action === 'status')
+    else if (group === 'history' && action === 'analytics') {
+      const connectionId = value ?? 'spotify-default';
+      const by = words[3] ?? 'track',
+        rawDays = words[4] ?? '0',
+        zone = words[5] ?? process.env.JAMRELAY_ANALYTICS_TIME_ZONE ?? 'UTC',
+        source = words[6] ?? 'combined',
+        sort = words[7] ?? 'plays';
+      const days = Number(rawDays);
+      if (
+        !ANALYTICS_GROUPS.includes(by as AnalyticsGroup) ||
+        !Number.isInteger(days) ||
+        days < 0 ||
+        days > 36500 ||
+        !['combined', 'history', 'imported'].includes(source) ||
+        !['plays', 'time'].includes(sort) ||
+        words.length > 8
+      )
+        throw new Error('USAGE');
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: zone });
+      } catch {
+        throw new Error('USAGE');
+      }
+      const report = listeningReport({
+        connectionId,
+        group: by as AnalyticsGroup,
+        since: days ? Date.now() - days * 86400000 : undefined,
+        timeZone: zone,
+        source: source as AnalyticsSource,
+        sort: sort as 'plays' | 'time',
+      });
+      output(json ? JSON.stringify(report) : formatAnalytics(report));
+      return 0;
+    } else if (group === 'history' && action === 'import') {
+      const path = words[3];
+      if (!value || !path) throw new Error('USAGE');
+      const dryRun = args.includes('--dry-run');
+      if (!dryRun && !args.includes('--yes')) throw new Error('CONFIRMATION_REQUIRED');
+      result = importSpotifyFile(value, path, dryRun, args.includes('--authoritative'));
+    } else if (group === 'history' && action === 'status')
       result = listSyncedConnections().map((connectionId) => ({
         connection_id: connectionId,
         ...historyCoverage(connectionId),
+        imported: importCoverage(connectionId),
         sources: syncStatus(connectionId),
       }));
     else if (group === 'cache' && action === 'status') {
@@ -584,6 +632,9 @@ export async function runOperator(
       SECRET_SETTING: 'This setting is a secret and is never printed.',
       PROTECTED_SETTING:
         'This setting is managed by JamRelay. Use jamrelay setup or jamrelay owner password.',
+      INVALID_IMPORT: 'The file must contain a Spotify extended streaming history JSON array.',
+      INVALID_IMPORT_FILE: 'Choose a JSON file smaller than 128 MiB.',
+      INVALID_IMPORT_ACCOUNT: 'Choose an existing Spotify connection.',
       INVALID_SETTING: `The value is not accepted: ${(error as { detail?: string }).detail}. Nothing was changed.`,
       CONFIRMATION_REQUIRED: 'Nothing was changed. Run again with --yes to confirm.',
     };

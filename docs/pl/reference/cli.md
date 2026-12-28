@@ -63,15 +63,17 @@ Każda komenda zaczyna się od `jamrelay`. Stronę generuje ta sama lista komend
 
 ## Kopie i dane {#data}
 
-| Komenda                         | Do czego służy                        | Opcje       |
-| ------------------------------- | ------------------------------------- | ----------- |
-| `jamrelay backup create`        | Kopia bazy i poświadczeń              |             |
-| `jamrelay backup list`          | Lista kopii                           |             |
-| `jamrelay backup inspect NAME`  | Zawartość kopii                       |             |
-| `jamrelay backup verify [NAME]` | Sprawdź, czy kopię da się przywrócić  |             |
-| `jamrelay restore NAME`         | Przywróć dane z kopii                 | `--dry-run` |
-| `jamrelay history status`       | Historia odsłuchów: zakres i świeżość |             |
-| `jamrelay cache status`         | Zapisane dane katalogu                |             |
+| Komenda                                                                      | Do czego służy                                      | Opcje                         |
+| ---------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------- |
+| `jamrelay backup create`                                                     | Kopia bazy i poświadczeń                            |                               |
+| `jamrelay backup list`                                                       | Lista kopii                                         |                               |
+| `jamrelay backup inspect NAME`                                               | Zawartość kopii                                     |                               |
+| `jamrelay backup verify [NAME]`                                              | Sprawdź, czy kopię da się przywrócić                |                               |
+| `jamrelay restore NAME`                                                      | Przywróć dane z kopii                               | `--dry-run`                   |
+| `jamrelay history analytics [ACCOUNT] [GROUP] [DAYS] [ZONE] [SOURCE] [SORT]` | Lokalna analityka słuchania i rankingi              |                               |
+| `jamrelay history import ACCOUNT FILE`                                       | Importuj lokalny JSON rozszerzonej historii Spotify | `--dry-run` `--authoritative` |
+| `jamrelay history status`                                                    | Historia odsłuchów: zakres i świeżość               |                               |
+| `jamrelay cache status`                                                      | Zapisane dane katalogu                              |                               |
 
 ## Informacje {#information}
 

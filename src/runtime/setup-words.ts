@@ -159,6 +159,20 @@ export const phrases = {
     'Canal de mise à jour',
     'Canal de actualización',
   ),
+  analyticsZone: p(
+    'Analytics time zone (IANA)',
+    'Strefa analityki (IANA)',
+    'Statistik-Zeitzone (IANA)',
+    'Fuseau des statistiques (IANA)',
+    'Zona de estadísticas (IANA)',
+  ),
+  invalidZone: p(
+    'Invalid time zone. The previous setting was kept.',
+    'Nieprawidłowa strefa. Zachowano poprzednią.',
+    'Ungültige Zeitzone. Vorherige Einstellung beibehalten.',
+    'Fuseau invalide. Réglage précédent conservé.',
+    'Zona inválida. Se conservó el ajuste anterior.',
+  ),
   sync: p(
     'History sync interval (minutes, 0 = off)',
     'Synchronizacja historii (minuty, 0 = wyłączona)',

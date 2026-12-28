@@ -36,18 +36,18 @@ Search tracks, albums, artists or playlists. Use for browsing and discovery; to 
 
 Uprawnienie: `catalog.read`. W profilu `essential`.
 
-| Parametr        | Typ                                           | Znaczenie                                                        |
-| --------------- | --------------------------------------------- | ---------------------------------------------------------------- |
-| `query`         | string                                        | Free text; optional when a filter is given                       |
-| `types`         | lista: `track`, `album`, `artist`, `playlist` | domyślnie: `[track]`                                             |
-| `artist`        | string                                        |                                                                  |
-| `album`         | string                                        |                                                                  |
-| `year`          | string                                        | 1994 or 1990-1999                                                |
-| `genre`         | string                                        |                                                                  |
-| `limit`         | integer                                       | Per type. domyślnie: `10`                                        |
-| `offset`        | integer                                       | domyślnie: `0`                                                   |
-| `detail`        | `compact`, `full`                             | domyślnie: `compact`                                             |
-| `connection_id` | string                                        | Account from get_connections; only needed when there are several |
+| Parametr        | Typ                                           | Znaczenie                                  |
+| --------------- | --------------------------------------------- | ------------------------------------------ |
+| `query`         | string                                        | Free text; optional when a filter is given |
+| `types`         | lista: `track`, `album`, `artist`, `playlist` | domyślnie: `[track]`                       |
+| `artist`        | string                                        |                                            |
+| `album`         | string                                        |                                            |
+| `year`          | string                                        | 1994 or 1990-1999                          |
+| `genre`         | string                                        |                                            |
+| `limit`         | integer                                       | Per type. domyślnie: `10`                  |
+| `offset`        | integer                                       | domyślnie: `0`                             |
+| `detail`        | `compact`, `full`                             | domyślnie: `compact`                       |
+| `connection_id` | string                                        | Account from get_connections               |
 
 ### resolve_tracks
 
@@ -59,7 +59,7 @@ Uprawnienie: `catalog.read`. W profilu `essential`.
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `tracks`        | lista: `title`: string; `artist`: string; `album`: string; `year`: integer; `isrc`: string; `duration_ms`: integer; `version`: `original`, `live`, `acoustic`, `remix`, `instrumental`, `demo`, `radio_edit`, `extended`, `sped_up`, `slowed`, `cover`, `rerecorded`, `remaster`, `deluxe`, `mono` | **wymagany**                                                         |
 | `fresh`         | boolean                                                                                                                                                                                                                                                                                            | Search again instead of using remembered answers. domyślnie: `false` |
-| `connection_id` | string                                                                                                                                                                                                                                                                                             | Account from get_connections; only needed when there are several     |
+| `connection_id` | string                                                                                                                                                                                                                                                                                             | Account from get_connections                                         |
 
 ### get_catalog_items
 
@@ -67,11 +67,11 @@ Details for known tracks, albums or artists by URI or link, up to 100 at once an
 
 Uprawnienie: `catalog.read`.
 
-| Parametr         | Typ           | Znaczenie                                                        |
-| ---------------- | ------------- | ---------------------------------------------------------------- |
-| `uris`           | lista: string | **wymagany**. spotify:track:…, album or artist                   |
-| `include_tracks` | boolean       | Albums only, up to 20 albums. domyślnie: `false`                 |
-| `connection_id`  | string        | Account from get_connections; only needed when there are several |
+| Parametr         | Typ           | Znaczenie                                        |
+| ---------------- | ------------- | ------------------------------------------------ |
+| `uris`           | lista: string | **wymagany**. spotify:track:…, album or artist   |
+| `include_tracks` | boolean       | Albums only, up to 20 albums. domyślnie: `false` |
+| `connection_id`  | string        | Account from get_connections                     |
 
 ### get_discography
 
@@ -79,15 +79,15 @@ All releases of an artist, newest first, sorted into album, ep, single, compilat
 
 Uprawnienie: `catalog.read`.
 
-| Parametr        | Typ                                                         | Znaczenie                                                        |
-| --------------- | ----------------------------------------------------------- | ---------------------------------------------------------------- |
-| `artist`        | string                                                      | **wymagany**. Name, URI or ID                                    |
-| `types`         | lista: `album`, `ep`, `single`, `compilation`, `appears_on` | domyślnie: `[album,ep,single]`                                   |
-| `all_editions`  | boolean                                                     | List deluxe, live, remaster separately. domyślnie: `false`       |
-| `limit`         | integer                                                     | domyślnie: `50`                                                  |
-| `offset`        | integer                                                     | domyślnie: `0`                                                   |
-| `fresh`         | boolean                                                     | Skip the one-day cache. domyślnie: `false`                       |
-| `connection_id` | string                                                      | Account from get_connections; only needed when there are several |
+| Parametr        | Typ                                                         | Znaczenie                                                  |
+| --------------- | ----------------------------------------------------------- | ---------------------------------------------------------- |
+| `artist`        | string                                                      | **wymagany**. Name, URI or ID                              |
+| `types`         | lista: `album`, `ep`, `single`, `compilation`, `appears_on` | domyślnie: `[album,ep,single]`                             |
+| `all_editions`  | boolean                                                     | List deluxe, live, remaster separately. domyślnie: `false` |
+| `limit`         | integer                                                     | domyślnie: `50`                                            |
+| `offset`        | integer                                                     | domyślnie: `0`                                             |
+| `fresh`         | boolean                                                     | Skip the one-day cache. domyślnie: `false`                 |
+| `connection_id` | string                                                      | Account from get_connections                               |
 
 ### check_collection
 
@@ -95,16 +95,16 @@ What is missing from a collection of an artist: which unique recordings, and whi
 
 Uprawnienie: `library.read`.
 
-| Parametr           | Typ                                                                                                                                                            | Znaczenie                                                        |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `artist`           | string                                                                                                                                                         | **wymagany**. Name, URI or ID                                    |
-| `playlist_ids`     | lista: string                                                                                                                                                  | Compare with these instead of the library                        |
-| `types`            | lista: `album`, `ep`, `single`, `compilation`, `appears_on`                                                                                                    | domyślnie: `[album,ep,single]`                                   |
-| `all_editions`     | boolean                                                                                                                                                        | domyślnie: `false`                                               |
-| `exclude_versions` | lista: `live`, `acoustic`, `remix`, `instrumental`, `demo`, `radio_edit`, `extended`, `sped_up`, `slowed`, `cover`, `rerecorded`, `remaster`, `deluxe`, `mono` |                                                                  |
-| `limit`            | integer                                                                                                                                                        | Missing tracks and releases to list. domyślnie: `50`             |
-| `offset`           | integer                                                                                                                                                        | domyślnie: `0`                                                   |
-| `connection_id`    | string                                                                                                                                                         | Account from get_connections; only needed when there are several |
+| Parametr           | Typ                                                                                                                                                            | Znaczenie                                            |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `artist`           | string                                                                                                                                                         | **wymagany**. Name, URI or ID                        |
+| `playlist_ids`     | lista: string                                                                                                                                                  | Compare with these instead of the library            |
+| `types`            | lista: `album`, `ep`, `single`, `compilation`, `appears_on`                                                                                                    | domyślnie: `[album,ep,single]`                       |
+| `all_editions`     | boolean                                                                                                                                                        | domyślnie: `false`                                   |
+| `exclude_versions` | lista: `live`, `acoustic`, `remix`, `instrumental`, `demo`, `radio_edit`, `extended`, `sped_up`, `slowed`, `cover`, `rerecorded`, `remaster`, `deluxe`, `mono` |                                                      |
+| `limit`            | integer                                                                                                                                                        | Missing tracks and releases to list. domyślnie: `50` |
+| `offset`           | integer                                                                                                                                                        | domyślnie: `0`                                       |
+| `connection_id`    | string                                                                                                                                                         | Account from get_connections                         |
 
 ### get_playback
 
@@ -112,10 +112,10 @@ Current track, progress, device, shuffle and repeat. Add devices or queue to inc
 
 Uprawnienie: `playback.read`. W profilu `essential`.
 
-| Parametr        | Typ                       | Znaczenie                                                        |
-| --------------- | ------------------------- | ---------------------------------------------------------------- |
-| `include`       | lista: `devices`, `queue` | domyślnie: `[]`                                                  |
-| `connection_id` | string                    | Account from get_connections; only needed when there are several |
+| Parametr        | Typ                       | Znaczenie                    |
+| --------------- | ------------------------- | ---------------------------- |
+| `include`       | lista: `devices`, `queue` | domyślnie: `[]`              |
+| `connection_id` | string                    | Account from get_connections |
 
 ### get_library
 
@@ -123,13 +123,13 @@ Saved tracks, saved albums or followed artists of the user, newest first.
 
 Uprawnienie: `library.read`.
 
-| Parametr        | Typ                           | Znaczenie                                                        |
-| --------------- | ----------------------------- | ---------------------------------------------------------------- |
-| `type`          | `tracks`, `albums`, `artists` | **wymagany**                                                     |
-| `limit`         | integer                       | domyślnie: `50`                                                  |
-| `offset`        | integer                       | domyślnie: `0`                                                   |
-| `detail`        | `compact`, `full`             | domyślnie: `compact`                                             |
-| `connection_id` | string                        | Account from get_connections; only needed when there are several |
+| Parametr        | Typ                           | Znaczenie                    |
+| --------------- | ----------------------------- | ---------------------------- |
+| `type`          | `tracks`, `albums`, `artists` | **wymagany**                 |
+| `limit`         | integer                       | domyślnie: `50`              |
+| `offset`        | integer                       | domyślnie: `0`               |
+| `detail`        | `compact`, `full`             | domyślnie: `compact`         |
+| `connection_id` | string                        | Account from get_connections |
 
 ### check_library
 
@@ -137,33 +137,36 @@ Whether tracks, albums or artists are saved or followed by the user.
 
 Uprawnienie: `library.read`.
 
-| Parametr        | Typ           | Znaczenie                                                        |
-| --------------- | ------------- | ---------------------------------------------------------------- |
-| `uris`          | lista: string | **wymagany**                                                     |
-| `connection_id` | string        | Account from get_connections; only needed when there are several |
+| Parametr        | Typ           | Znaczenie                    |
+| --------------- | ------------- | ---------------------------- |
+| `uris`          | lista: string | **wymagany**                 |
+| `connection_id` | string        | Account from get_connections |
 
 ### get_listening_history
 
-Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Use view telemetry for estimated listening time, probable skips, pauses, seeks and observed sessions; not a substitute for provider play counts.
+Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Use view analytics for local advanced rankings, imported listening time and activity. Legacy telemetry is read-only.
 
 Uprawnienie: `library.read`.
 
-| Parametr         | Typ                                                                  | Znaczenie                                                                                     |
-| ---------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `group_by`       | `none`, `track`, `artist`, `album`, `day`, `month`, `hour`, `device` | domyślnie: `none`                                                                             |
-| `view`           | `history`, `telemetry`                                               | Provider-reported plays or separately observed playback time and events. domyślnie: `history` |
-| `since`          | string                                                               | Inclusive ISO timestamp with UTC offset                                                       |
-| `until`          | string                                                               | Exclusive ISO timestamp with UTC offset                                                       |
-| `refresh`        | boolean                                                              | Fetch new plays; false reads only the stored database. domyślnie: `true`                      |
-| `time_zone`      | string                                                               | IANA time zone for calendar buckets. domyślnie: `UTC`                                         |
-| `artist_credit`  | `all`, `primary`                                                     | Credit all artists or only the primary artist. domyślnie: `all`                               |
-| `track_grouping` | `recording`, `release`                                               | Consolidate known recordings or count exact release IDs. domyślnie: `recording`               |
-| `days`           | integer                                                              | Only the last days                                                                            |
-| `artist`         | string                                                               | Name contains                                                                                 |
-| `track`          | string                                                               | URI, or title contains                                                                        |
-| `limit`          | integer                                                              | domyślnie: `20`                                                                               |
-| `offset`         | integer                                                              | domyślnie: `0`                                                                                |
-| `connection_id`  | string                                                               | Account from get_connections; only needed when there are several                              |
+| Parametr           | Typ                                                                                                                                                          | Znaczenie                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `group_by`         | `none`, `track`, `artist`, `album`, `day`, `week`, `month`, `year`, `hour`, `weekday`, `artist_pair`, `platform`, `playlist`, `duration`, `decade`, `device` | domyślnie: `none`                                                                                |
+| `view`             | `history`, `analytics`, `telemetry`                                                                                                                          | Provider history, local analytics or archived telemetry. domyślnie: `history`                    |
+| `analytics_source` | `combined`, `history`, `imported`                                                                                                                            | Combined uses complete imported batch ranges in preference to API records. domyślnie: `combined` |
+| `analytics_sort`   | `plays`, `time`                                                                                                                                              | Rank by records or measured imported time. domyślnie: `plays`                                    |
+| `min_imported_ms`  | integer                                                                                                                                                      | Minimum duration of imported records only. domyślnie: `0`                                        |
+| `since`            | string                                                                                                                                                       | Inclusive ISO timestamp with UTC offset                                                          |
+| `until`            | string                                                                                                                                                       | Exclusive ISO timestamp with UTC offset                                                          |
+| `refresh`          | boolean                                                                                                                                                      | Fetch new plays; false reads only the stored database. domyślnie: `true`                         |
+| `time_zone`        | string                                                                                                                                                       | IANA time zone for calendar buckets; analytics defaults to configured zone, history UTC          |
+| `artist_credit`    | `all`, `primary`                                                                                                                                             | Credit all artists or only the primary artist. domyślnie: `all`                                  |
+| `track_grouping`   | `recording`, `release`                                                                                                                                       | Consolidate known recordings or count exact release IDs. domyślnie: `recording`                  |
+| `days`             | integer                                                                                                                                                      | Only the last days                                                                               |
+| `artist`           | string                                                                                                                                                       | Name contains                                                                                    |
+| `track`            | string                                                                                                                                                       | URI, or title contains                                                                           |
+| `limit`            | integer                                                                                                                                                      | domyślnie: `20`                                                                                  |
+| `offset`           | integer                                                                                                                                                      | domyślnie: `0`                                                                                   |
+| `connection_id`    | string                                                                                                                                                       | Account from get_connections                                                                     |
 
 ### get_top_items
 
@@ -171,13 +174,13 @@ The favourites as Spotify calculates them: short is about 4 weeks, medium 6 mont
 
 Uprawnienie: `library.read`.
 
-| Parametr        | Typ                       | Znaczenie                                                        |
-| --------------- | ------------------------- | ---------------------------------------------------------------- |
-| `type`          | `tracks`, `artists`       | domyślnie: `tracks`                                              |
-| `range`         | `short`, `medium`, `long` | domyślnie: `medium`                                              |
-| `limit`         | integer                   | domyślnie: `20`                                                  |
-| `offset`        | integer                   | domyślnie: `0`                                                   |
-| `connection_id` | string                    | Account from get_connections; only needed when there are several |
+| Parametr        | Typ                       | Znaczenie                    |
+| --------------- | ------------------------- | ---------------------------- |
+| `type`          | `tracks`, `artists`       | domyślnie: `tracks`          |
+| `range`         | `short`, `medium`, `long` | domyślnie: `medium`          |
+| `limit`         | integer                   | domyślnie: `20`              |
+| `offset`        | integer                   | domyślnie: `0`               |
+| `connection_id` | string                    | Account from get_connections |
 
 ### get_taste_profile
 
@@ -185,12 +188,12 @@ What JamRelay knows about the taste of the user: favourite artists with scores, 
 
 Uprawnienie: `personalization.read`.
 
-| Parametr        | Typ           | Znaczenie                                                        |
-| --------------- | ------------- | ---------------------------------------------------------------- |
-| `artists`       | integer       | Favourite artists to list. domyślnie: `20`                       |
-| `explain`       | lista: string | Track URIs to score                                              |
-| `refresh`       | boolean       | Read everything again first; slow. domyślnie: `false`            |
-| `connection_id` | string        | Account from get_connections; only needed when there are several |
+| Parametr        | Typ           | Znaczenie                                             |
+| --------------- | ------------- | ----------------------------------------------------- |
+| `artists`       | integer       | Favourite artists to list. domyślnie: `20`            |
+| `explain`       | lista: string | Track URIs to score                                   |
+| `refresh`       | boolean       | Read everything again first; slow. domyślnie: `false` |
+| `connection_id` | string        | Account from get_connections                          |
 
 ### smart_next
 
@@ -198,12 +201,12 @@ One track that fits what is playing now, with the reason. Uses the current sessi
 
 Uprawnienie: `personalization.read`. W profilu `essential`.
 
-| Parametr            | Typ               | Znaczenie                                                        |
-| ------------------- | ----------------- | ---------------------------------------------------------------- |
-| `from`              | [Source](#source) | Pick from this instead of everything known                       |
-| `alternatives`      | integer           | domyślnie: `0`                                                   |
-| `avoid_played_days` | number            | domyślnie: `1`                                                   |
-| `connection_id`     | string            | Account from get_connections; only needed when there are several |
+| Parametr            | Typ               | Znaczenie                                  |
+| ------------------- | ----------------- | ------------------------------------------ |
+| `from`              | [Source](#source) | Pick from this instead of everything known |
+| `alternatives`      | integer           | domyślnie: `0`                             |
+| `avoid_played_days` | number            | domyślnie: `1`                             |
+| `connection_id`     | string            | Account from get_connections               |
 
 ### list_playlists
 
@@ -211,14 +214,14 @@ Playlists of the user with their IDs. Use query to find one by name; start here 
 
 Uprawnienie: `playlist.read`. W profilu `essential`.
 
-| Parametr        | Typ               | Znaczenie                                                        |
-| --------------- | ----------------- | ---------------------------------------------------------------- |
-| `query`         | string            | Name contains                                                    |
-| `owned_only`    | boolean           | Leave out followed playlists. domyślnie: `false`                 |
-| `limit`         | integer           | domyślnie: `50`                                                  |
-| `offset`        | integer           | domyślnie: `0`                                                   |
-| `detail`        | `compact`, `full` | domyślnie: `compact`                                             |
-| `connection_id` | string            | Account from get_connections; only needed when there are several |
+| Parametr        | Typ               | Znaczenie                                        |
+| --------------- | ----------------- | ------------------------------------------------ |
+| `query`         | string            | Name contains                                    |
+| `owned_only`    | boolean           | Leave out followed playlists. domyślnie: `false` |
+| `limit`         | integer           | domyślnie: `50`                                  |
+| `offset`        | integer           | domyślnie: `0`                                   |
+| `detail`        | `compact`, `full` | domyślnie: `compact`                             |
+| `connection_id` | string            | Account from get_connections                     |
 
 ### get_playlist
 
@@ -226,13 +229,13 @@ Name, size and tracks of a playlist, with positions in order starting at offset.
 
 Uprawnienie: `playlist.read`. W profilu `essential`.
 
-| Parametr        | Typ               | Znaczenie                                                        |
-| --------------- | ----------------- | ---------------------------------------------------------------- |
-| `playlist_id`   | string            | **wymagany**. Playlist ID, URI or link                           |
-| `limit`         | integer           | 0 for details only. domyślnie: `100`                             |
-| `offset`        | integer           | domyślnie: `0`                                                   |
-| `detail`        | `compact`, `full` | domyślnie: `compact`                                             |
-| `connection_id` | string            | Account from get_connections; only needed when there are several |
+| Parametr        | Typ               | Znaczenie                              |
+| --------------- | ----------------- | -------------------------------------- |
+| `playlist_id`   | string            | **wymagany**. Playlist ID, URI or link |
+| `limit`         | integer           | 0 for details only. domyślnie: `100`   |
+| `offset`        | integer           | domyślnie: `0`                         |
+| `detail`        | `compact`, `full` | domyślnie: `compact`                   |
+| `connection_id` | string            | Account from get_connections           |
 
 ### analyze_playlist
 
@@ -240,13 +243,13 @@ Facts about a playlist: length, artists, duplicates, repeats that are too close.
 
 Uprawnienie: `playlist.read`.
 
-| Parametr        | Typ                                                 | Znaczenie                                                        |
-| --------------- | --------------------------------------------------- | ---------------------------------------------------------------- |
-| `playlist_id`   | string                                              | **wymagany**. Playlist ID, URI or link                           |
-| `sections`      | lista: `duplicates`, `spacing`, `versions`, `taste` | domyślnie: `[]`                                                  |
-| `artist_gap`    | integer                                             | Tracks between repeats. domyślnie: `1`                           |
-| `limit`         | integer                                             | Entries per section. domyślnie: `20`                             |
-| `connection_id` | string                                              | Account from get_connections; only needed when there are several |
+| Parametr        | Typ                                                 | Znaczenie                              |
+| --------------- | --------------------------------------------------- | -------------------------------------- |
+| `playlist_id`   | string                                              | **wymagany**. Playlist ID, URI or link |
+| `sections`      | lista: `duplicates`, `spacing`, `versions`, `taste` | domyślnie: `[]`                        |
+| `artist_gap`    | integer                                             | Tracks between repeats. domyślnie: `1` |
+| `limit`         | integer                                             | Entries per section. domyślnie: `20`   |
+| `connection_id` | string                                              | Account from get_connections           |
 
 ### compare_playlists
 
@@ -260,7 +263,7 @@ Uprawnienie: `playlist.read`.
 | `b`             | string               | **wymagany**. Playlist or version ID                                                   |
 | `match`         | `exact`, `recording` | recording: the same performance on another release counts as equal. domyślnie: `exact` |
 | `limit`         | integer              | Tracks per list. domyślnie: `25`                                                       |
-| `connection_id` | string               | Account from get_connections; only needed when there are several                       |
+| `connection_id` | string               | Account from get_connections                                                           |
 
 ### plan_playlist_edit
 
@@ -268,15 +271,15 @@ Preview any change to the tracks of a playlist: dedupe, remove, keep, limit, sor
 
 Uprawnienie: `playlist.read`. W profilu `essential`.
 
-| Parametr        | Typ                                                      | Znaczenie                                                        |
-| --------------- | -------------------------------------------------------- | ---------------------------------------------------------------- |
-| `playlist_id`   | string                                                   | **wymagany**. Playlist ID, URI or link                           |
-| `operations`    | lista: [Operacje na playliście](#operations)             |                                                                  |
-| `recipe`        | string                                                   | Saved recipe name instead of operations                          |
-| `seed`          | integer                                                  | Repeat a random result                                           |
-| `copy_to`       | `name`: string; `description`: string; `public`: boolean | Write the result to a new playlist instead                       |
-| `allow_empty`   | boolean                                                  | domyślnie: `false`                                               |
-| `connection_id` | string                                                   | Account from get_connections; only needed when there are several |
+| Parametr        | Typ                                                      | Znaczenie                                  |
+| --------------- | -------------------------------------------------------- | ------------------------------------------ |
+| `playlist_id`   | string                                                   | **wymagany**. Playlist ID, URI or link     |
+| `operations`    | lista: [Operacje na playliście](#operations)             |                                            |
+| `recipe`        | string                                                   | Saved recipe name instead of operations    |
+| `seed`          | integer                                                  | Repeat a random result                     |
+| `copy_to`       | `name`: string; `description`: string; `public`: boolean | Write the result to a new playlist instead |
+| `allow_empty`   | boolean                                                  | domyślnie: `false`                         |
+| `connection_id` | string                                                   | Account from get_connections               |
 
 ### plan_playlist_build
 
@@ -308,7 +311,7 @@ Uprawnienie: `playlist.read`. W profilu `essential`.
 | `public`            | boolean                                                                                                                                                        |                                                                  |
 | `playlist_id`       | string                                                                                                                                                         | Playlist ID, URI or link                                         |
 | `mode`              | `replace`, `append`                                                                                                                                            | With playlist_id; default append                                 |
-| `connection_id`     | string                                                                                                                                                         | Account from get_connections; only needed when there are several |
+| `connection_id`     | string                                                                                                                                                         | Account from get_connections                                     |
 
 ### plan_playlist_split
 
@@ -316,13 +319,13 @@ Divide a playlist into new playlists, one per name. balanced gives parts of equa
 
 Uprawnienie: `playlist.read`.
 
-| Parametr        | Typ                 | Znaczenie                                                        |
-| --------------- | ------------------- | ---------------------------------------------------------------- |
-| `playlist_id`   | string              | **wymagany**. Playlist ID, URI or link                           |
-| `names`         | lista: string       | **wymagany**                                                     |
-| `by`            | `balanced`, `order` | domyślnie: `balanced`                                            |
-| `public`        | boolean             | domyślnie: `false`                                               |
-| `connection_id` | string              | Account from get_connections; only needed when there are several |
+| Parametr        | Typ                 | Znaczenie                              |
+| --------------- | ------------------- | -------------------------------------- |
+| `playlist_id`   | string              | **wymagany**. Playlist ID, URI or link |
+| `names`         | lista: string       | **wymagany**                           |
+| `by`            | `balanced`, `order` | domyślnie: `balanced`                  |
+| `public`        | boolean             | domyślnie: `false`                     |
+| `connection_id` | string              | Account from get_connections           |
 
 ### get_playlist_versions
 
@@ -330,12 +333,12 @@ Saved versions of a playlist, newest first. JamRelay saves one before and after 
 
 Uprawnienie: `playlist.read`.
 
-| Parametr        | Typ     | Znaczenie                                                        |
-| --------------- | ------- | ---------------------------------------------------------------- |
-| `playlist_id`   | string  | **wymagany**. Playlist ID, URI or link                           |
-| `limit`         | integer | domyślnie: `20`                                                  |
-| `offset`        | integer | domyślnie: `0`                                                   |
-| `connection_id` | string  | Account from get_connections; only needed when there are several |
+| Parametr        | Typ     | Znaczenie                              |
+| --------------- | ------- | -------------------------------------- |
+| `playlist_id`   | string  | **wymagany**. Playlist ID, URI or link |
+| `limit`         | integer | domyślnie: `20`                        |
+| `offset`        | integer | domyślnie: `0`                         |
+| `connection_id` | string  | Account from get_connections           |
 
 ### plan_playlist_restore
 
@@ -343,11 +346,11 @@ Preview going back to a saved version. Without version_id it undoes the last cha
 
 Uprawnienie: `playlist.read`. W profilu `essential`.
 
-| Parametr        | Typ    | Znaczenie                                                        |
-| --------------- | ------ | ---------------------------------------------------------------- |
-| `playlist_id`   | string | **wymagany**. Playlist ID, URI or link                           |
-| `version_id`    | string |                                                                  |
-| `connection_id` | string | Account from get_connections; only needed when there are several |
+| Parametr        | Typ    | Znaczenie                              |
+| --------------- | ------ | -------------------------------------- |
+| `playlist_id`   | string | **wymagany**. Playlist ID, URI or link |
+| `version_id`    | string |                                        |
+| `connection_id` | string | Account from get_connections           |
 
 ### plan_playlist_transfer
 
@@ -371,13 +374,13 @@ A playlist as text in JSON, CSV, M3U8 or tab-separated text, to keep or move.
 
 Uprawnienie: `playlist.read`.
 
-| Parametr        | Typ                          | Znaczenie                                                        |
-| --------------- | ---------------------------- | ---------------------------------------------------------------- |
-| `playlist_id`   | string                       | **wymagany**. Playlist ID, URI or link                           |
-| `format`        | `json`, `csv`, `m3u8`, `txt` | domyślnie: `json`                                                |
-| `limit`         | integer                      | domyślnie: `500`                                                 |
-| `offset`        | integer                      | domyślnie: `0`                                                   |
-| `connection_id` | string                       | Account from get_connections; only needed when there are several |
+| Parametr        | Typ                          | Znaczenie                              |
+| --------------- | ---------------------------- | -------------------------------------- |
+| `playlist_id`   | string                       | **wymagany**. Playlist ID, URI or link |
+| `format`        | `json`, `csv`, `m3u8`, `txt` | domyślnie: `json`                      |
+| `limit`         | integer                      | domyślnie: `500`                       |
+| `offset`        | integer                      | domyślnie: `0`                         |
+| `connection_id` | string                       | Account from get_connections           |
 
 ### chapterize_playlist
 
@@ -391,7 +394,7 @@ Uprawnienie: `playlist.read`.
 | `chapter_minutes` | number              | Target length, default 60                                                        |
 | `chapters`        | integer             | Exact number instead                                                             |
 | `breaks`          | `balanced`, `music` | Prefer equal length, or places where artist and album change. domyślnie: `music` |
-| `connection_id`   | string              | Account from get_connections; only needed when there are several                 |
+| `connection_id`   | string              | Account from get_connections                                                     |
 
 ### get_playlist_chapters
 
@@ -399,10 +402,10 @@ The stored chapters of a playlist, and whether the playlist changed since.
 
 Uprawnienie: `playlist.read`.
 
-| Parametr        | Typ    | Znaczenie                                                        |
-| --------------- | ------ | ---------------------------------------------------------------- |
-| `playlist_id`   | string | **wymagany**. Playlist ID, URI or link                           |
-| `connection_id` | string | Account from get_connections; only needed when there are several |
+| Parametr        | Typ    | Znaczenie                              |
+| --------------- | ------ | -------------------------------------- |
+| `playlist_id`   | string | **wymagany**. Playlist ID, URI or link |
+| `connection_id` | string | Account from get_connections           |
 
 ### get_operation
 
@@ -421,10 +424,10 @@ BPM, key, energy, danceability and valence (0–1) of tracks, by URI, link or IS
 
 Uprawnienie: `catalog.read`.
 
-| Parametr        | Typ           | Znaczenie                                                        |
-| --------------- | ------------- | ---------------------------------------------------------------- |
-| `tracks`        | lista: string | **wymagany**                                                     |
-| `connection_id` | string        | Account from get_connections; only needed when there are several |
+| Parametr        | Typ           | Znaczenie                    |
+| --------------- | ------------- | ---------------------------- |
+| `tracks`        | lista: string | **wymagany**                 |
+| `connection_id` | string        | Account from get_connections |
 
 ### get_lyrics
 
@@ -432,13 +435,13 @@ Lyrics of one track from LRCLIB, given its URI or artist and title. synced retur
 
 Uprawnienie: `catalog.read`.
 
-| Parametr        | Typ     | Znaczenie                                                        |
-| --------------- | ------- | ---------------------------------------------------------------- |
-| `track`         | string  | URI or link                                                      |
-| `artist`        | string  |                                                                  |
-| `title`         | string  |                                                                  |
-| `synced`        | boolean | LRC timing. domyślnie: `false`                                   |
-| `connection_id` | string  | Account from get_connections; only needed when there are several |
+| Parametr        | Typ     | Znaczenie                      |
+| --------------- | ------- | ------------------------------ |
+| `track`         | string  | URI or link                    |
+| `artist`        | string  |                                |
+| `title`         | string  |                                |
+| `synced`        | boolean | LRC timing. domyślnie: `false` |
+| `connection_id` | string  | Account from get_connections   |
 
 ### search_by_tempo
 
@@ -446,17 +449,17 @@ Tracks of a playlist, or else of the saved tracks, within a BPM range, optionall
 
 Uprawnienie: `playlist.read`.
 
-| Parametr        | Typ                                                             | Znaczenie                                                        |
-| --------------- | --------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `playlist_id`   | string                                                          | Playlist ID, URI or link                                         |
-| `bpm_min`       | number                                                          | **wymagany**                                                     |
-| `bpm_max`       | number                                                          | **wymagany**                                                     |
-| `key`           | `C`, `C#`, `D`, `D#`, `E`, `F`, `F#`, `G`, `G#`, `A`, `A#`, `B` |                                                                  |
-| `mode`          | `major`, `minor`                                                |                                                                  |
-| `energy_min`    | number                                                          |                                                                  |
-| `exact_tempo`   | boolean                                                         | domyślnie: `false`                                               |
-| `limit`         | integer                                                         | domyślnie: `50`                                                  |
-| `connection_id` | string                                                          | Account from get_connections; only needed when there are several |
+| Parametr        | Typ                                                             | Znaczenie                    |
+| --------------- | --------------------------------------------------------------- | ---------------------------- |
+| `playlist_id`   | string                                                          | Playlist ID, URI or link     |
+| `bpm_min`       | number                                                          | **wymagany**                 |
+| `bpm_max`       | number                                                          | **wymagany**                 |
+| `key`           | `C`, `C#`, `D`, `D#`, `E`, `F`, `F#`, `G`, `G#`, `A`, `A#`, `B` |                              |
+| `mode`          | `major`, `minor`                                                |                              |
+| `energy_min`    | number                                                          |                              |
+| `exact_tempo`   | boolean                                                         | domyślnie: `false`           |
+| `limit`         | integer                                                         | domyślnie: `50`              |
+| `connection_id` | string                                                          | Account from get_connections |
 
 ### enrich_playlist
 
@@ -464,12 +467,12 @@ Average BPM, energy and mood of a playlist, its keys and energy curve, plus BPM 
 
 Uprawnienie: `playlist.read`.
 
-| Parametr        | Typ     | Znaczenie                                                        |
-| --------------- | ------- | ---------------------------------------------------------------- |
-| `playlist_id`   | string  | **wymagany**. Playlist ID, URI or link                           |
-| `check_lyrics`  | boolean | domyślnie: `false`                                               |
-| `limit`         | integer | Tracks listed. domyślnie: `50`                                   |
-| `connection_id` | string  | Account from get_connections; only needed when there are several |
+| Parametr        | Typ     | Znaczenie                              |
+| --------------- | ------- | -------------------------------------- |
+| `playlist_id`   | string  | **wymagany**. Playlist ID, URI or link |
+| `check_lyrics`  | boolean | domyślnie: `false`                     |
+| `limit`         | integer | Tracks listed. domyślnie: `50`         |
+| `connection_id` | string  | Account from get_connections           |
 
 ## Zmiany
 
@@ -479,13 +482,13 @@ Store which track a title and artist mean, after the user picked one. resolve_tr
 
 Uprawnienie: `library.write`.
 
-| Parametr        | Typ    | Znaczenie                                                        |
-| --------------- | ------ | ---------------------------------------------------------------- |
-| `track`         | string | **wymagany**. Track URI or ID                                    |
-| `title`         | string | **wymagany**                                                     |
-| `artist`        | string | **wymagany**                                                     |
-| `album`         | string |                                                                  |
-| `connection_id` | string | Account from get_connections; only needed when there are several |
+| Parametr        | Typ    | Znaczenie                     |
+| --------------- | ------ | ----------------------------- |
+| `track`         | string | **wymagany**. Track URI or ID |
+| `title`         | string | **wymagany**                  |
+| `artist`        | string | **wymagany**                  |
+| `album`         | string |                               |
+| `connection_id` | string | Account from get_connections  |
 
 ### control_playback
 
@@ -493,19 +496,19 @@ Play, pause, next, previous, seek, volume, shuffle, repeat, or transfer to anoth
 
 Uprawnienie: `playback.control`. W profilu `essential`.
 
-| Parametr         | Typ                                                                                    | Znaczenie                                                        |
-| ---------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `action`         | `play`, `pause`, `next`, `previous`, `seek`, `volume`, `shuffle`, `repeat`, `transfer` | **wymagany**                                                     |
-| `uris`           | lista: string                                                                          | play: tracks to play                                             |
-| `context_uri`    | string                                                                                 | play: playlist, album or artist URI                              |
-| `start_at`       | integer                                                                                | play: index in uris or context                                   |
-| `position_ms`    | integer                                                                                | seek, play                                                       |
-| `volume_percent` | integer                                                                                |                                                                  |
-| `shuffle`        | boolean                                                                                |                                                                  |
-| `repeat`         | `off`, `track`, `context`                                                              |                                                                  |
-| `start_playing`  | boolean                                                                                | transfer                                                         |
-| `device_id`      | string                                                                                 | From get_playback include devices                                |
-| `connection_id`  | string                                                                                 | Account from get_connections; only needed when there are several |
+| Parametr         | Typ                                                                                    | Znaczenie                           |
+| ---------------- | -------------------------------------------------------------------------------------- | ----------------------------------- |
+| `action`         | `play`, `pause`, `next`, `previous`, `seek`, `volume`, `shuffle`, `repeat`, `transfer` | **wymagany**                        |
+| `uris`           | lista: string                                                                          | play: tracks to play                |
+| `context_uri`    | string                                                                                 | play: playlist, album or artist URI |
+| `start_at`       | integer                                                                                | play: index in uris or context      |
+| `position_ms`    | integer                                                                                | seek, play                          |
+| `volume_percent` | integer                                                                                |                                     |
+| `shuffle`        | boolean                                                                                |                                     |
+| `repeat`         | `off`, `track`, `context`                                                              |                                     |
+| `start_playing`  | boolean                                                                                | transfer                            |
+| `device_id`      | string                                                                                 | From get_playback include devices   |
+| `connection_id`  | string                                                                                 | Account from get_connections        |
 
 ### add_to_queue
 
@@ -513,11 +516,11 @@ Add up to 20 tracks to the end of the playback queue, in order. Spotify has no w
 
 Uprawnienie: `playback.control`. W profilu `essential`.
 
-| Parametr        | Typ           | Znaczenie                                                        |
-| --------------- | ------------- | ---------------------------------------------------------------- |
-| `uris`          | lista: string | **wymagany**                                                     |
-| `device_id`     | string        | From get_playback include devices                                |
-| `connection_id` | string        | Account from get_connections; only needed when there are several |
+| Parametr        | Typ           | Znaczenie                         |
+| --------------- | ------------- | --------------------------------- |
+| `uris`          | lista: string | **wymagany**                      |
+| `device_id`     | string        | From get_playback include devices |
+| `connection_id` | string        | Account from get_connections      |
 
 ### manage_preferences
 
@@ -525,13 +528,13 @@ Store what the user said they like, dislike or never want to hear (exclude), for
 
 Uprawnienie: `library.write`.
 
-| Parametr        | Typ                          | Znaczenie                                                        |
-| --------------- | ---------------------------- | ---------------------------------------------------------------- |
-| `action`        | `list`, `set`, `remove`      | **wymagany**                                                     |
-| `uris`          | lista: string                | set, remove                                                      |
-| `preference`    | `like`, `dislike`, `exclude` | set                                                              |
-| `note`          | string                       | set: the reason in the words of the user                         |
-| `connection_id` | string                       | Account from get_connections; only needed when there are several |
+| Parametr        | Typ                          | Znaczenie                                |
+| --------------- | ---------------------------- | ---------------------------------------- |
+| `action`        | `list`, `set`, `remove`      | **wymagany**                             |
+| `uris`          | lista: string                | set, remove                              |
+| `preference`    | `like`, `dislike`, `exclude` | set                                      |
+| `note`          | string                       | set: the reason in the words of the user |
+| `connection_id` | string                       | Account from get_connections             |
 
 ### create_playlist
 
@@ -546,7 +549,7 @@ Uprawnienie: `playlist.write`. W profilu `essential`.
 | `public`        | boolean                                                                                                                                                                                                                                                                                                       | domyślnie: `false`                                                                 |
 | `tracks`        | lista: string lub `title`: string; `artist`: string; `album`: string; `year`: integer; `isrc`: string; `duration_ms`: integer; `version`: `original`, `live`, `acoustic`, `remix`, `instrumental`, `demo`, `radio_edit`, `extended`, `sped_up`, `slowed`, `cover`, `rerecorded`, `remaster`, `deluxe`, `mono` |                                                                                    |
 | `strict`        | boolean                                                                                                                                                                                                                                                                                                       | With title and artist entries: create nothing if any is unclear. domyślnie: `true` |
-| `connection_id` | string                                                                                                                                                                                                                                                                                                        | Account from get_connections; only needed when there are several                   |
+| `connection_id` | string                                                                                                                                                                                                                                                                                                        | Account from get_connections                                                       |
 
 ### update_playlist_details
 
@@ -554,15 +557,15 @@ Change name, description, visibility or cover image of a playlist. The tracks st
 
 Uprawnienie: `playlist.write`.
 
-| Parametr           | Typ     | Znaczenie                                                        |
-| ------------------ | ------- | ---------------------------------------------------------------- |
-| `playlist_id`      | string  | **wymagany**. Playlist ID, URI or link                           |
-| `name`             | string  |                                                                  |
-| `description`      | string  |                                                                  |
-| `public`           | boolean |                                                                  |
-| `collaborative`    | boolean | Only for playlists that are not public                           |
-| `cover_from_album` | string  | Use the artwork of this album URI                                |
-| `connection_id`    | string  | Account from get_connections; only needed when there are several |
+| Parametr           | Typ     | Znaczenie                              |
+| ------------------ | ------- | -------------------------------------- |
+| `playlist_id`      | string  | **wymagany**. Playlist ID, URI or link |
+| `name`             | string  |                                        |
+| `description`      | string  |                                        |
+| `public`           | boolean |                                        |
+| `collaborative`    | boolean | Only for playlists that are not public |
+| `cover_from_album` | string  | Use the artwork of this album URI      |
+| `connection_id`    | string  | Account from get_connections           |
 
 ### add_tracks_to_playlist
 
@@ -570,14 +573,14 @@ Add given tracks to a playlist right away, as URIs or as title and artist. Exist
 
 Uprawnienie: `playlist.write`. W profilu `essential`.
 
-| Parametr        | Typ                                                                                                                                                                                                                                                                                                           | Znaczenie                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `playlist_id`   | string                                                                                                                                                                                                                                                                                                        | **wymagany**. Playlist ID, URI or link                           |
-| `tracks`        | lista: string lub `title`: string; `artist`: string; `album`: string; `year`: integer; `isrc`: string; `duration_ms`: integer; `version`: `original`, `live`, `acoustic`, `remix`, `instrumental`, `demo`, `radio_edit`, `extended`, `sped_up`, `slowed`, `cover`, `rerecorded`, `remaster`, `deluxe`, `mono` | **wymagany**                                                     |
-| `position`      | integer                                                                                                                                                                                                                                                                                                       | Index of the first; default end                                  |
-| `skip_existing` | boolean                                                                                                                                                                                                                                                                                                       | domyślnie: `true`                                                |
-| `strict`        | boolean                                                                                                                                                                                                                                                                                                       | Add nothing if any title is unclear. domyślnie: `true`           |
-| `connection_id` | string                                                                                                                                                                                                                                                                                                        | Account from get_connections; only needed when there are several |
+| Parametr        | Typ                                                                                                                                                                                                                                                                                                           | Znaczenie                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `playlist_id`   | string                                                                                                                                                                                                                                                                                                        | **wymagany**. Playlist ID, URI or link                 |
+| `tracks`        | lista: string lub `title`: string; `artist`: string; `album`: string; `year`: integer; `isrc`: string; `duration_ms`: integer; `version`: `original`, `live`, `acoustic`, `remix`, `instrumental`, `demo`, `radio_edit`, `extended`, `sped_up`, `slowed`, `cover`, `rerecorded`, `remaster`, `deluxe`, `mono` | **wymagany**                                           |
+| `position`      | integer                                                                                                                                                                                                                                                                                                       | Index of the first; default end                        |
+| `skip_existing` | boolean                                                                                                                                                                                                                                                                                                       | domyślnie: `true`                                      |
+| `strict`        | boolean                                                                                                                                                                                                                                                                                                       | Add nothing if any title is unclear. domyślnie: `true` |
+| `connection_id` | string                                                                                                                                                                                                                                                                                                        | Account from get_connections                           |
 
 ### save_playlist_version
 
@@ -585,11 +588,11 @@ Save the current content of a playlist to return to later. Not needed before Jam
 
 Uprawnienie: `playlist.write`.
 
-| Parametr        | Typ    | Znaczenie                                                        |
-| --------------- | ------ | ---------------------------------------------------------------- |
-| `playlist_id`   | string | **wymagany**. Playlist ID, URI or link                           |
-| `note`          | string |                                                                  |
-| `connection_id` | string | Account from get_connections; only needed when there are several |
+| Parametr        | Typ    | Znaczenie                              |
+| --------------- | ------ | -------------------------------------- |
+| `playlist_id`   | string | **wymagany**. Playlist ID, URI or link |
+| `note`          | string |                                        |
+| `connection_id` | string | Account from get_connections           |
 
 ### manage_recipes
 
@@ -610,15 +613,15 @@ Read exported text (JSON, CSV, M3U8, tab-separated) and create a playlist from i
 
 Uprawnienie: `playlist.write`.
 
-| Parametr        | Typ                          | Znaczenie                                                        |
-| --------------- | ---------------------------- | ---------------------------------------------------------------- |
-| `content`       | string                       | **wymagany**                                                     |
-| `format`        | `json`, `csv`, `m3u8`, `txt` | **wymagany**                                                     |
-| `name`          | string                       | New playlist; default from the text                              |
-| `playlist_id`   | string                       | Add to this one instead                                          |
-| `strict`        | boolean                      | Import nothing if any track is unclear. domyślnie: `false`       |
-| `dry_run`       | boolean                      | domyślnie: `false`                                               |
-| `connection_id` | string                       | Account from get_connections; only needed when there are several |
+| Parametr        | Typ                          | Znaczenie                                                  |
+| --------------- | ---------------------------- | ---------------------------------------------------------- |
+| `content`       | string                       | **wymagany**                                               |
+| `format`        | `json`, `csv`, `m3u8`, `txt` | **wymagany**                                               |
+| `name`          | string                       | New playlist; default from the text                        |
+| `playlist_id`   | string                       | Add to this one instead                                    |
+| `strict`        | boolean                      | Import nothing if any track is unclear. domyślnie: `false` |
+| `dry_run`       | boolean                      | domyślnie: `false`                                         |
+| `connection_id` | string                       | Account from get_connections                               |
 
 ### play_playlist_chapter
 
@@ -626,13 +629,13 @@ Play a chapter from its start, or with resume from where it was last left. Needs
 
 Uprawnienie: `playback.control`.
 
-| Parametr        | Typ     | Znaczenie                                                        |
-| --------------- | ------- | ---------------------------------------------------------------- |
-| `playlist_id`   | string  | **wymagany**. Playlist ID, URI or link                           |
-| `chapter`       | integer | **wymagany**                                                     |
-| `resume`        | boolean | domyślnie: `false`                                               |
-| `device_id`     | string  |                                                                  |
-| `connection_id` | string  | Account from get_connections; only needed when there are several |
+| Parametr        | Typ     | Znaczenie                              |
+| --------------- | ------- | -------------------------------------- |
+| `playlist_id`   | string  | **wymagany**. Playlist ID, URI or link |
+| `chapter`       | integer | **wymagany**                           |
+| `resume`        | boolean | domyślnie: `false`                     |
+| `device_id`     | string  |                                        |
+| `connection_id` | string  | Account from get_connections           |
 
 ## Mogą usuwać lub nadpisywać
 
@@ -642,11 +645,11 @@ Save or remove tracks and albums, follow or unfollow artists. Takes effect at on
 
 Uprawnienie: `library.write`.
 
-| Parametr        | Typ              | Znaczenie                                                        |
-| --------------- | ---------------- | ---------------------------------------------------------------- |
-| `action`        | `save`, `remove` | **wymagany**                                                     |
-| `uris`          | lista: string    | **wymagany**                                                     |
-| `connection_id` | string           | Account from get_connections; only needed when there are several |
+| Parametr        | Typ              | Znaczenie                    |
+| --------------- | ---------------- | ---------------------------- |
+| `action`        | `save`, `remove` | **wymagany**                 |
+| `uris`          | lista: string    | **wymagany**                 |
+| `connection_id` | string           | Account from get_connections |
 
 ### apply_plan
 

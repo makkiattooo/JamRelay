@@ -77,6 +77,7 @@ export function recordPlays(target: Target, plays: Play[], source = 'recently_pl
       const evidence = JSON.stringify({
         artists: track.artists.map((artist) => artist.name),
         artistCredits: track.artists.map(({ id, name }) => ({ id, name })),
+        releaseDate: track.album?.release_date,
       });
       const result = insert.run(
         id,

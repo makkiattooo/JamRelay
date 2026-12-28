@@ -15,11 +15,21 @@ Spotify zwraca maksymalnie 50 odtworzeń na stronę. JamRelay pobiera kolejne st
 
 W `get_listening_history` użyj `since` (włącznie), `until` (wyłącznie) i `time_zone` dla lokalnych dni, miesięcy i godzin doby. Ranking artystów domyślnie przypisuje odsłuch każdemu współwykonawcy raz; `artist_credit: primary` liczy tylko głównego artystę. Utwory są łączone według znanego ISRC lub identyfikatora kanonicznego; `track_grouping: release` rozdziela wydania. Pole window dotyczy filtrów, coverage całej bazy. API historii nie zwraca faktycznego czasu słuchania ani pominięć.
 
-## Telemetria odtwarzania
+## Analityka słuchania
 
-JamRelay niezależnie od historii sprawdza postęp odtwarzania Spotify co 5 sekund podczas słuchania, rzadziej przy pauzie i bez odtwarzacza. Zapisuje szacowany czas słuchania w milisekundach, sesje, prawdopodobne pominięcia i ukończenia, powtórzenia, pauzy, wznowienia, przewijanie, zmianę urządzenia i luki pomiarów. Sesje telemetryczne nie zwiększają liczby odtworzeń z historii Spotify. Identyfikatory urządzeń są haszowane osobno dla każdego konta, a nazwy nie są zapisywane.
+Wersja 2.4 korzysta z lokalnej bazy, zamiast stale odpytywać odtwarzacz. W `get_listening_history` wybierz `view: analytics`, `analytics_source: combined|history|imported`, `analytics_sort: plays|time` oraz zwykłe filtry dat, utworów i artystów. Grupy: track, artist, album, artist_pair, day, week, month, year, hour, weekday, platform, playlist, duration (przedziały minutowe oznaczone sekundami), decade. Raporty pokazują unikalne pozycje, nowe odkrycia w zebranej historii, rekordy dzienne, serie, koncentrację, trendy miesięczne i mapę godzin tygodnia od poniedziałku. Platforma i dekada zależą od dostępnych metadanych. `listened_ms` to czas z eksportu, a nie nominalna długość utworu. Liczba zdarzeń nie jest liczbą rozliczanych streamów. `min_imported_ms` filtruje tylko importowane wpisy. Ustaw `JAMRELAY_ANALYTICS_TIME_ZONE` na strefę IANA; jawna strefa zapytania ma pierwszeństwo.
 
-W `get_listening_history` wybierz `view: telemetry` i opcjonalnie `group_by: track`, `artist`, `album`, `day`, `month`, `hour` lub `device`. Bez grupowania otrzymasz pojedyncze sesje. Obowiązują te same filtry dat, strefy czasowej i paginacji. Liczba sesji nie oznacza liczby streamów. `listened_ms` jest ostrożnym oszacowaniem na podstawie obserwowanego postępu, a nie długością utworu. Krótkie zdarzenia między pomiarami, aktywność offline i nieobserwowane fragmenty przejść lub przewijania nie są odtwarzane; pominięcia i ukończenia są szacowane, nie potwierdzone. Pomiar zaczyna się po uruchomieniu funkcji. `JAMRELAY_TELEMETRY_SECONDS=0` wyłącza zbieranie nowych pomiarów; można też wybrać interwał od 5 do 60 sekund. Wcześniejsze dane są nadal dostępne.
+Zamów rozszerzoną historię odtwarzania na stronie prywatności Spotify, rozpakuj JSON na swoim komputerze i importuj każdy plik audio lokalnie. Dane logowania, nazwy kont, adresy IP, user agenty i flagi skipów nie są zapisywane, nic nie jest wysyłane do Spotify. W Dockerze użyj ścieżki wewnątrz kontenera, np. na jego wolumenie danych. Podgląd, import i raport:
+
+```bash
+jamrelay history import spotify-default /data/Streaming_History_Audio_0.json --dry-run
+jamrelay history import spotify-default /data/Streaming_History_Audio_0.json --authoritative --yes
+jamrelay history analytics spotify-default artist 30 Europe/Warsaw combined plays
+```
+
+Używaj `--authoritative` tylko dla pełnych, niefiltrowanych plików eksportu. Widok combined preferuje ich zakresy czasowe względem nakładających się wpisów API i raportuje liczbę wyłączonych wpisów. Zapobiega dublowaniu źródeł, lecz nie gwarantuje kompletności. Plik z odrzuconymi wpisami muzycznymi nie rejestruje zakresu. Bez tej flagi dane są dostępne w widoku imported. Żadne źródło nie jest usuwane. Powtarzanie identycznego importu jest bezpieczne. Limit pliku wynosi 128 MiB. Import obejmuje także krótkie zdarzenia, chyba że je odfiltrujesz. Użyj `--json` do integracji lub `jamrelay onboard` → Analityka słuchania.
+
+Stałe monitorowanie odtwarzacza zostało wycofane. Stare dane `view: telemetry` są nadal dostępne; dawny interwał jest ignorowany.
 
 ## Jak powstaje ocena
 

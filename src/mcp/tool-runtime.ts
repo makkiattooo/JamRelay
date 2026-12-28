@@ -34,10 +34,7 @@ export type ToolDefinition = {
   run: (args: any, call: ToolCall) => Promise<unknown> | unknown;
 };
 
-const connectionId = z
-  .string()
-  .optional()
-  .describe('Account from get_connections; only needed when there are several');
+const connectionId = z.string().optional().describe('Account from get_connections');
 
 /** Unknown parameters are refused, so a client learns at once that something has no effect. */
 export function defineTool<S extends z.ZodRawShape>(definition: {

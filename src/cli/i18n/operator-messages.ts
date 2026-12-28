@@ -1,6 +1,28 @@
 // Operator, host, doctor, update and client messages. Columns: en, pl, de, fr, es.
 export const operatorRows = [
   [
+    'The file must contain a Spotify extended streaming history JSON array.',
+    'Plik musi zawierać tablicę JSON rozszerzonej historii Spotify.',
+    'Die Datei muss ein JSON-Array des erweiterten Spotify-Verlaufs enthalten.',
+    'Le fichier doit contenir un tableau JSON de l’historique Spotify étendu.',
+    'El archivo debe contener una matriz JSON del historial ampliado de Spotify.',
+  ],
+  [
+    'Choose a JSON file smaller than 128 MiB.',
+    'Wybierz prawidłowy plik JSON mniejszy niż 128 MiB.',
+    'Wähle eine gültige JSON-Datei unter 128 MiB.',
+    'Choisissez un fichier JSON valide de moins de 128 Mio.',
+    'Elige un archivo JSON válido de menos de 128 MiB.',
+  ],
+  [
+    'Choose an existing Spotify connection.',
+    'Wybierz istniejące połączenie Spotify.',
+    'Wähle eine bestehende Spotify-Verbindung.',
+    'Choisissez une connexion Spotify existante.',
+    'Elige una conexión Spotify existente.',
+  ],
+
+  [
     'Run diagnostics',
     'Uruchom diagnostykę',
     'Diagnose ausführen',

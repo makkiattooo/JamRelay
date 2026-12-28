@@ -7,6 +7,7 @@ import type { PlaylistTrack } from '../../playlists/types.js';
 import { historyCoverage, historyWindow, listPlays, rankPlays } from '../../taste/history.js';
 import { artistNeighbours, knownTracks, rankNext } from '../../taste/next.js';
 import { listPreferences, removePreference, setPreference } from '../../taste/preferences.js';
+import { ANALYTICS_GROUPS, listeningReport } from '../../analytics/report.js';
 import { telemetryStats } from '../../telemetry/stats.js';
 import { syncStatus } from '../../taste/sync.js';
 import { defineTool, type ToolCall } from '../tool-runtime.js';
@@ -275,15 +276,28 @@ export const LISTENING_TOOLS = [
     name: 'get_listening_history',
     title: 'Listening history',
     description:
-      'Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Use view telemetry for estimated listening time, probable skips, pauses, seeks and observed sessions; not a substitute for provider play counts.',
+      'Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Use view analytics for local advanced rankings, imported listening time and activity. Legacy telemetry is read-only.',
     input: {
-      group_by: z
-        .enum(['none', 'track', 'artist', 'album', 'day', 'month', 'hour', 'device'])
-        .default('none'),
+      group_by: z.enum(['none', ...ANALYTICS_GROUPS, 'device']).default('none'),
       view: z
-        .enum(['history', 'telemetry'])
+        .enum(['history', 'analytics', 'telemetry'])
         .default('history')
-        .describe('Provider-reported plays or separately observed playback time and events'),
+        .describe('Provider history, local analytics or archived telemetry'),
+      analytics_source: z
+        .enum(['combined', 'history', 'imported'])
+        .default('combined')
+        .describe('Combined uses complete imported batch ranges in preference to API records'),
+      analytics_sort: z
+        .enum(['plays', 'time'])
+        .default('plays')
+        .describe('Rank by records or measured imported time'),
+      min_imported_ms: z
+        .number()
+        .int()
+        .min(0)
+        .max(86400000)
+        .default(0)
+        .describe('Minimum duration of imported records only'),
       since: z.iso
         .datetime({ offset: true })
         .optional()
@@ -296,7 +310,13 @@ export const LISTENING_TOOLS = [
         .boolean()
         .default(true)
         .describe('Fetch new plays; false reads only the stored database'),
-      time_zone: z.string().max(100).default('UTC').describe('IANA time zone for calendar buckets'),
+      time_zone: z
+        .string()
+        .max(100)
+        .optional()
+        .describe(
+          'IANA time zone for calendar buckets; analytics defaults to configured zone, history UTC',
+        ),
       artist_credit: z
         .enum(['all', 'primary'])
         .default('all')
@@ -322,8 +342,12 @@ export const LISTENING_TOOLS = [
           : undefined;
       if (since !== undefined && until !== undefined && since >= until)
         throw invalid('since must be earlier than until.');
+      const zone =
+        args.time_zone ??
+        (args.view === 'analytics' ? process.env.JAMRELAY_ANALYTICS_TIME_ZONE : undefined) ??
+        'UTC';
       try {
-        new Intl.DateTimeFormat('en', { timeZone: args.time_zone });
+        new Intl.DateTimeFormat('en', { timeZone: zone });
       } catch {
         throw invalid('Invalid IANA time zone.');
       }
@@ -334,34 +358,53 @@ export const LISTENING_TOOLS = [
         until,
         artistCredit: args.artist_credit,
         trackGrouping: args.track_grouping,
-        timeZone: args.time_zone,
+        timeZone: zone,
         artist: args.artist,
         track: args.track,
         limit: args.limit,
         offset: args.offset,
       };
-      if (args.view === 'telemetry')
+      if (args.view === 'analytics') {
+        if (args.group_by === 'device')
+          throw invalid('Use platform grouping for imported device platforms.');
+        return listeningReport({
+          ...filter,
+          group: args.group_by === 'none' ? 'track' : args.group_by,
+          source: args.analytics_source,
+          sort: args.analytics_sort,
+          minMs: args.min_imported_ms,
+        });
+      }
+      if (args.view === 'telemetry') {
+        if (
+          !['none', 'track', 'artist', 'album', 'day', 'month', 'hour', 'device'].includes(
+            args.group_by,
+          )
+        )
+          throw invalid('Unsupported legacy telemetry grouping.');
         return {
-          ...telemetryStats(filter, args.group_by),
+          ...telemetryStats(filter, args.group_by as Parameters<typeof telemetryStats>[1]),
           telemetry: call.services.telemetry.status(connectionId),
         };
-      if (args.group_by === 'device') throw invalid('Device grouping requires view telemetry.');
+      }
+      if (!['none', 'track', 'artist', 'album', 'day', 'month', 'hour'].includes(args.group_by))
+        throw invalid('This grouping requires view analytics or legacy telemetry.');
       const fresh = args.refresh ? await refreshHistory(call) : {};
       const coverage = historyCoverage(connectionId);
       const window = historyWindow(filter);
       if (args.group_by !== 'none')
         return {
-          items: rankPlays(filter, args.group_by).map(({ lastPlayed, ...row }) => ({
-            ...row,
-            last_played: iso(lastPlayed as number),
-          })),
+          items: rankPlays(filter, args.group_by as Parameters<typeof rankPlays>[1]).map(
+            ({ lastPlayed, ...row }) => ({
+              ...row,
+              last_played: iso(lastPlayed as number),
+            }),
+          ),
           coverage,
           window,
           ...(args.group_by === 'artist' ? { artist_credit: args.artist_credit } : {}),
           ...(args.group_by === 'track' ? { track_grouping: args.track_grouping } : {}),
-          ...(['day', 'month', 'hour'].includes(args.group_by)
-            ? { time_zone: args.time_zone }
-            : {}),
+          ...(['day', 'month', 'hour'].includes(args.group_by) ? { time_zone: zone } : {}),
           ...fresh,
         };
       const { total, items } = listPlays(filter);

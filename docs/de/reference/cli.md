@@ -63,15 +63,17 @@ Jeder Befehl beginnt mit `jamrelay`. Die Seite wird aus derselben Befehlsliste e
 
 ## Sicherungen und Daten {#data}
 
-| Befehl                          | Zweck                                | Optionen    |
-| ------------------------------- | ------------------------------------ | ----------- |
-| `jamrelay backup create`        | Datenbank und Zugangsdaten sichern   |             |
-| `jamrelay backup list`          | Sicherungen auflisten                |             |
-| `jamrelay backup inspect NAME`  | Inhalt einer Sicherung               |             |
-| `jamrelay backup verify [NAME]` | Wiederherstellbarkeit prüfen         |             |
-| `jamrelay restore NAME`         | Daten aus Sicherung wiederherstellen | `--dry-run` |
-| `jamrelay history status`       | Hörverlauf: Abdeckung                |             |
-| `jamrelay cache status`         | Zwischengespeicherte Daten           |             |
+| Befehl                                                                       | Zweck                                         | Optionen                      |
+| ---------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------- |
+| `jamrelay backup create`                                                     | Datenbank und Zugangsdaten sichern            |                               |
+| `jamrelay backup list`                                                       | Sicherungen auflisten                         |                               |
+| `jamrelay backup inspect NAME`                                               | Inhalt einer Sicherung                        |                               |
+| `jamrelay backup verify [NAME]`                                              | Wiederherstellbarkeit prüfen                  |                               |
+| `jamrelay restore NAME`                                                      | Daten aus Sicherung wiederherstellen          | `--dry-run`                   |
+| `jamrelay history analytics [ACCOUNT] [GROUP] [DAYS] [ZONE] [SOURCE] [SORT]` | Lokale Hörstatistik und Ranglisten            |                               |
+| `jamrelay history import ACCOUNT FILE`                                       | Erweiterten Spotify-Verlauf lokal importieren | `--dry-run` `--authoritative` |
+| `jamrelay history status`                                                    | Hörverlauf: Abdeckung                         |                               |
+| `jamrelay cache status`                                                      | Zwischengespeicherte Daten                    |                               |
 
 ## Informationen {#information}
 

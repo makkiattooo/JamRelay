@@ -9,6 +9,7 @@ import {
   menuPanel,
   clearPanelContext,
   promptText,
+  promptConfirm,
   selectOption,
   setTuiContext,
   showPanel,
@@ -27,6 +28,8 @@ import {
 } from '../runtime/installation.js';
 import { validateSettings } from '../runtime/setup.js';
 import { readState } from './state.js';
+import { analyticsLabel, analyticsOption, formatAnalytics } from './analytics.js';
+import { ANALYTICS_GROUPS } from '../analytics/report.js';
 import { ENABLED_PROVIDERS } from '../providers/enabled.js';
 
 type Provider = 'spotify' | 'soundcloud' | 'apple-music' | 'youtube';
@@ -770,7 +773,7 @@ export async function connectProvider(provider: Provider) {
   for (const [key, value] of Object.entries(process.env))
     if (
       value !== undefined &&
-      /^(SPOTIFY_|SOUNDCLOUD_|APPLE_MUSIC_|YOUTUBE_|TOKEN_ENCRYPTION_KEY$|PROVIDER_CREDENTIAL_STORE_PATH$|MCP_|JAMRELAY_(DATA_DIR|DB_PATH|TOOLSET|INSTALL_MODE|SYNC_MINUTES)$|HOST$|PORT$|PUBLIC_BASE_URL$|TRUST_PROXY$|LOG_LEVEL$)/.test(
+      /^(SPOTIFY_|SOUNDCLOUD_|APPLE_MUSIC_|YOUTUBE_|TOKEN_ENCRYPTION_KEY$|PROVIDER_CREDENTIAL_STORE_PATH$|MCP_|JAMRELAY_(DATA_DIR|DB_PATH|TOOLSET|INSTALL_MODE|SYNC_MINUTES|ANALYTICS_TIME_ZONE)$|HOST$|PORT$|PUBLIC_BASE_URL$|TRUST_PROXY$|LOG_LEVEL$)/.test(
         key,
       )
     )
@@ -1509,6 +1512,7 @@ export async function onboard() {
     { label: w('music'), value: 'music' },
     { label: w('clients'), value: 'clients' },
     { label: w('network'), value: 'network' },
+    { label: analyticsLabel(0, language), value: 'analytics' },
     { label: w('maintenance'), value: 'maintenance' },
     { label: w('exit'), value: 'exit' },
   ] as const;
@@ -1520,6 +1524,7 @@ export async function onboard() {
     'maintenanceHelp',
     'exitHelp',
   ].map(w);
+  rootDetails.splice(4, 0, analyticsLabel(1, language));
   for (;;) {
     setTuiContext({ step: null, total: null, language });
     const action = await section(w('title'), root, rootDetails);
@@ -1699,6 +1704,77 @@ export async function onboard() {
       } else if (action === 'network') {
         await connectivity.configureConnectivity();
         await pause();
+      } else if (action === 'analytics') {
+        const a = (i: number) => analyticsLabel(i, language);
+        const choice = await section(
+          a(0),
+          [
+            { label: a(1), value: 'report' },
+            { label: a(2), value: 'import' },
+            { label: w('back'), value: 'back' },
+          ],
+          [a(1), a(2), w('back')],
+        );
+        if (choice && choice !== 'back') {
+          const account = await promptText(a(3), 'spotify-default');
+          if (!account) continue;
+          if (choice === 'report') {
+            const group = await section(
+              a(1),
+              ANALYTICS_GROUPS.map((value) => ({ value, label: analyticsOption(value, language) })),
+              ANALYTICS_GROUPS.map(() => a(1)),
+            );
+            if (!group) continue;
+            const days = await promptText(a(4), '30');
+            const zone = await promptText(a(5), process.env.JAMRELAY_ANALYTICS_TIME_ZONE ?? 'UTC');
+            const source = await section(
+              a(19),
+              (['combined', 'history', 'imported'] as const).map((value) => ({
+                value,
+                label: analyticsOption(value, language),
+              })),
+              [a(19), a(19), a(19)],
+            );
+            if (!source) continue;
+            const result = await operator(
+              [
+                'history',
+                'analytics',
+                account,
+                group,
+                days || '0',
+                zone || 'UTC',
+                source,
+                'plays',
+                '--json',
+              ],
+              a(1),
+            );
+            if (result.code === 0)
+              showPanel(a(1), formatAnalytics(JSON.parse(result.output), language));
+            await pause();
+          } else {
+            const path = await promptText(a(6), '');
+            if (!path) continue;
+            const preview = await operator(['history', 'import', account, path, '--dry-run'], a(7));
+            if (preview.code === 0) {
+              const authoritative = await promptConfirm(a(8), '✓', '✗', false);
+              if (await promptConfirm(a(9), '✓', '✗', false))
+                await operator(
+                  [
+                    'history',
+                    'import',
+                    account,
+                    path,
+                    '--yes',
+                    ...(authoritative ? ['--authoritative'] : []),
+                  ],
+                  a(2),
+                );
+            }
+            await pause();
+          }
+        }
       } else if (action === 'maintenance') {
         const details = [
           w('Inspect configuration and saved state for problems.'),

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.4.0 — 2026-12-28
+
+### Added
+
+- Local listening analytics: flexible date windows, rankings, measured export time, unique items, discoveries, artist collaborations, concentration, daily records, streaks, calendar heatmaps and monthly trends.
+- Privacy-preserving, repeatable Spotify extended-history JSON import with preview and explicit overlap reconciliation.
+- Analytics and import commands, management TUI, default IANA timezone and documentation in five languages.
+
+### Changed
+
+- Retired constant playback polling; existing telemetry is archived and queryable. No new skip or seek inference is performed.
+- History source, import coverage and measured versus nominal time are reported separately.
+- Compact MCP tool catalog and account-scoped history indexes.
+
 ## 2.3.0 — 2026-12-26
 
 ### Added

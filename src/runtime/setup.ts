@@ -282,7 +282,7 @@ async function preferencesStep(w: Wizard): Promise<Outcome> {
   for (;;) {
     showPanel(
       word('preferences'),
-      `${word('channel')}: ${w.channel}\n${word('hints')}: ${w.hints ? t('yes') : t('no')}\n${word('sync')}: ${w.settings.JAMRELAY_SYNC_MINUTES ?? '20'}`,
+      `${word('channel')}: ${w.channel}\n${word('hints')}: ${w.hints ? t('yes') : t('no')}\n${word('sync')}: ${w.settings.JAMRELAY_SYNC_MINUTES ?? '20'}\n${word('analyticsZone')}: ${w.settings.JAMRELAY_ANALYTICS_TIME_ZONE ?? 'UTC'}`,
     );
     const action = await choose(word('preferences'), [
       { value: 'continue', label: word('continue') },
@@ -302,6 +302,18 @@ async function preferencesStep(w: Wizard): Promise<Outcome> {
       if (minutes !== (w.settings.JAMRELAY_SYNC_MINUTES ?? '20'))
         w.settings.JAMRELAY_SYNC_MINUTES = minutes;
     }
+    const zone = await promptText(
+      word('analyticsZone'),
+      w.settings.JAMRELAY_ANALYTICS_TIME_ZONE ?? 'UTC',
+    );
+    if (zone) {
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: zone });
+        w.settings.JAMRELAY_ANALYTICS_TIME_ZONE = zone;
+      } catch {
+        showPanel(word('preferences'), word('invalidZone'));
+      }
+    }
   }
 }
 
@@ -315,6 +327,7 @@ function summary(w: Wizard) {
     `${word('spotify')}: ${s.SPOTIFY_CLIENT_ID ? word('set') : word('notSet')}`,
     `${word('channel')}: ${w.channel}`,
     `${word('sync')}: ${s.JAMRELAY_SYNC_MINUTES ?? '20'}`,
+    `${word('analyticsZone')}: ${s.JAMRELAY_ANALYTICS_TIME_ZONE ?? 'UTC'}`,
   ].join('\n');
 }
 
@@ -409,7 +422,7 @@ export async function setup(nonInteractive = false, reconfigure = false) {
     for (const [key, value] of Object.entries(process.env))
       if (
         value !== undefined &&
-        /^(SPOTIFY_|SOUNDCLOUD_|APPLE_MUSIC_|YOUTUBE_|TOKEN_ENCRYPTION_KEY$|PROVIDER_CREDENTIAL_STORE_PATH$|MCP_|JAMRELAY_(DATA_DIR|DB_PATH|TOOLSET|INSTALL_MODE|SYNC_MINUTES|TELEMETRY_SECONDS)$|HOST$|PORT$|PUBLIC_BASE_URL$|TRUST_PROXY$|LOG_LEVEL$|ALTERNATE_TRACK_RESOLVER_)/.test(
+        /^(SPOTIFY_|SOUNDCLOUD_|APPLE_MUSIC_|YOUTUBE_|TOKEN_ENCRYPTION_KEY$|PROVIDER_CREDENTIAL_STORE_PATH$|MCP_|JAMRELAY_(DATA_DIR|DB_PATH|TOOLSET|INSTALL_MODE|SYNC_MINUTES|ANALYTICS_TIME_ZONE|TELEMETRY_SECONDS)$|HOST$|PORT$|PUBLIC_BASE_URL$|TRUST_PROXY$|LOG_LEVEL$|ALTERNATE_TRACK_RESOLVER_)/.test(
           key,
         )
       )

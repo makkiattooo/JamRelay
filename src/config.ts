@@ -100,14 +100,27 @@ const schema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   /** Minutes between background reads of plays and library; 0 turns them off. */
   JAMRELAY_SYNC_MINUTES: z.coerce.number().int().min(0).max(1440).default(20),
-  /** Active Spotify telemetry poll interval. 0 disables tracking. */
+  /** Default IANA timezone for local analytics (explicit query values override it). */
+  JAMRELAY_ANALYTICS_TIME_ZONE: z
+    .string()
+    .max(100)
+    .refine((value) => {
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: value });
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'Invalid IANA time zone')
+    .default('UTC'),
+  /** Deprecated compatibility setting; live monitoring is retired. */
   JAMRELAY_TELEMETRY_SECONDS: z.coerce
     .number()
     .int()
     .min(0)
     .max(60)
     .refine((n) => n === 0 || n >= 5, 'Use 0 or 5–60 seconds')
-    .default(5),
+    .default(0),
   JAMRELAY_TOOLSET: z
     .enum([
       'essential',

@@ -632,6 +632,38 @@ export const COMMANDS: Command[] = [
     ),
   },
   {
+    name: 'history analytics',
+    group: 'data',
+    usage: 'history analytics [ACCOUNT] [GROUP] [DAYS] [ZONE] [SOURCE] [SORT]',
+    summary: t(
+      'Local listening analytics and rankings',
+      'Lokalna analityka słuchania i rankingi',
+      'Lokale Hörstatistik und Ranglisten',
+      'Statistiques locales et classements',
+      'Estadísticas locales y clasificaciones',
+    ),
+    examples: [
+      'jamrelay history analytics spotify-default artist 30 Europe/Warsaw combined plays --json',
+    ],
+  },
+  {
+    name: 'history import',
+    group: 'data',
+    usage: 'history import ACCOUNT FILE',
+    flags: ['--dry-run', '--authoritative'],
+    summary: t(
+      'Import a Spotify extended history JSON file locally',
+      'Importuj lokalny JSON rozszerzonej historii Spotify',
+      'Erweiterten Spotify-Verlauf lokal importieren',
+      'Importer localement l’historique Spotify étendu',
+      'Importar localmente el historial ampliado de Spotify',
+    ),
+    examples: [
+      'jamrelay history import spotify-default Streaming_History_Audio_0.json --dry-run',
+      'jamrelay history import spotify-default Streaming_History_Audio_0.json --authoritative --yes',
+    ],
+  },
+  {
     name: 'history status',
     group: 'data',
     summary: t(
