@@ -3,7 +3,6 @@ on:
   push:
     tags: ['v*']
     branches: [main]
-    paths: ['package.json']
   workflow_dispatch:
     inputs:
       publish:
@@ -12,6 +11,9 @@ on:
         default: false
 permissions:
   contents: read
+concurrency:
+  group: container-release-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   plan:
     runs-on: ubuntu-latest

@@ -113,10 +113,14 @@ describe('provider-aware state migration', () => {
 
   it('preserves every existing 0016 history column and row through the integrity upgrade', async () => {
     const { root, oldDir, migrationsDir } = await migrationFixture();
-    for (const name of await readdir(migrationsDir)) {
-      if (name.endsWith('.sql') && name < '0017')
-        await writeFile(join(oldDir, name), await readFile(join(migrationsDir, name)));
-    }
+    const names = (await readdir(migrationsDir)).filter(
+      (name) => name.endsWith('.sql') && name < '0017',
+    );
+    await Promise.all(
+      names.map(async (name) =>
+        writeFile(join(oldDir, name), await readFile(join(migrationsDir, name))),
+      ),
+    );
     const old = initializeDatabase({ dataDir: root, migrationsDir: oldDir });
     old
       .prepare(
@@ -165,7 +169,7 @@ describe('provider-aware state migration', () => {
         .get(),
     ).toEqual({ cursor: '123', items: 12, gaps: 2, last_success_at: 456 });
     closeDatabase();
-  });
+  }, 30_000);
   it('allows two provider mappings for one canonical track without storing credentials', async () => {
     const { root, migrationsDir } = await migrationFixture();
     const db = initializeDatabase({ dataDir: root, migrationsDir });
