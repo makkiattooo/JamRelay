@@ -100,6 +100,14 @@ const schema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   /** Minutes between background reads of plays and library; 0 turns them off. */
   JAMRELAY_SYNC_MINUTES: z.coerce.number().int().min(0).max(1440).default(20),
+  /** Active Spotify telemetry poll interval. 0 disables tracking. */
+  JAMRELAY_TELEMETRY_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(60)
+    .refine((n) => n === 0 || n >= 5, 'Use 0 or 5–60 seconds')
+    .default(5),
   JAMRELAY_TOOLSET: z
     .enum([
       'essential',

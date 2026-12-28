@@ -88,6 +88,7 @@ export const INFO_TOOLS = [
         accounts: services.registry.listConnections().map(({ connectionId }) => ({
           connection_id: connectionId,
           history: historyCoverage(connectionId),
+          telemetry: services.telemetry.status(connectionId),
           sync: syncStatus(connectionId),
         })),
         rate_limits: activeRateLimits,

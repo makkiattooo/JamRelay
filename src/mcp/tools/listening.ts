@@ -7,6 +7,7 @@ import type { PlaylistTrack } from '../../playlists/types.js';
 import { historyCoverage, historyWindow, listPlays, rankPlays } from '../../taste/history.js';
 import { artistNeighbours, knownTracks, rankNext } from '../../taste/next.js';
 import { listPreferences, removePreference, setPreference } from '../../taste/preferences.js';
+import { telemetryStats } from '../../telemetry/stats.js';
 import { syncStatus } from '../../taste/sync.js';
 import { defineTool, type ToolCall } from '../tool-runtime.js';
 import {
@@ -274,11 +275,15 @@ export const LISTENING_TOOLS = [
     name: 'get_listening_history',
     title: 'Listening history',
     description:
-      'Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Listening duration and skips are not known.',
+      'Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Use view telemetry for estimated listening time, probable skips, pauses, seeks and observed sessions; not a substitute for provider play counts.',
     input: {
       group_by: z
-        .enum(['none', 'track', 'artist', 'album', 'day', 'month', 'hour'])
+        .enum(['none', 'track', 'artist', 'album', 'day', 'month', 'hour', 'device'])
         .default('none'),
+      view: z
+        .enum(['history', 'telemetry'])
+        .default('history')
+        .describe('Provider-reported plays or separately observed playback time and events'),
       since: z.iso
         .datetime({ offset: true })
         .optional()
@@ -322,7 +327,6 @@ export const LISTENING_TOOLS = [
       } catch {
         throw invalid('Invalid IANA time zone.');
       }
-      const fresh = args.refresh ? await refreshHistory(call) : {};
       const { connectionId } = call.connection.summary;
       const filter = {
         connectionId,
@@ -336,6 +340,13 @@ export const LISTENING_TOOLS = [
         limit: args.limit,
         offset: args.offset,
       };
+      if (args.view === 'telemetry')
+        return {
+          ...telemetryStats(filter, args.group_by),
+          telemetry: call.services.telemetry.status(connectionId),
+        };
+      if (args.group_by === 'device') throw invalid('Device grouping requires view telemetry.');
+      const fresh = args.refresh ? await refreshHistory(call) : {};
       const coverage = historyCoverage(connectionId);
       const window = historyWindow(filter);
       if (args.group_by !== 'none')

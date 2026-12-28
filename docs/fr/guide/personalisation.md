@@ -13,6 +13,12 @@ JamRelay classe la musique d’après ce qu’il a vu de vos écoutes. Tout rest
 
 Spotify renvoie jusqu’à 50 écoutes par page. JamRelay parcourt les pages suivantes (jusqu’à 25 par analyse) et vérifie leur recoupement avec les données enregistrées. La première analyse après une mise à jour tente aussi de récupérer l’historique ancien disponible. La rétention du fournisseur peut toujours empêcher un historique complet. Réglez l’intervalle avec `JAMRELAY_SYNC_MINUTES` ; `0` désactive la lecture en arrière-plan.
 
+## Télémétrie de lecture
+
+JamRelay mesure la progression toutes les 5 secondes pendant la lecture, moins souvent en pause ou au repos. Il enregistre le temps estimé, les sessions, les sauts et fins probables, répétitions, pauses, reprises, déplacements, changements d’appareil et lacunes. La télémétrie ne modifie pas le nombre d’écoutes Spotify. Les identifiants d’appareils sont hachés par compte ; les noms ne sont pas stockés.
+
+Utilisez `get_listening_history` avec `view: telemetry` et éventuellement `group_by: track`, `artist`, `album`, `day`, `month`, `hour` ou `device`. `listened_ms` est une estimation, pas la durée du titre. Les événements non observés et hors connexion restent inconnus. La mesure commence à l’activation ; `JAMRELAY_TELEMETRY_SECONDS=0` la désactive, ou choisissez de 5 à 60 secondes. Les données existantes restent consultables.
+
 ## Comment un score est calculé
 
 Un score de 0 à 1 combine les classements les plus écoutés (30 %), votre attachement à l’artiste (25 %), les écoutes enregistrées (20 %, les écoutes anciennes comptent moins, moitié moins après 90 jours), l’enregistrement (15 %) et la présence dans vos playlists (10 %). Les sources non disponibles sont écartées et font baisser la confiance indiquée plutôt que le score.
@@ -27,7 +33,7 @@ Un score de 0 à 1 combine les classements les plus écoutés (30 %), votre atta
 
 ## Ce qu’il ne peut pas savoir
 
-Spotify ne signale pas les titres passés et ne donne pas aux nouvelles applications les genres, les artistes similaires ni les recommandations. JamRelay ne prétend pas les avoir. Le tempo, la tonalité et l’ambiance viennent de ReccoBeats et ne font pas partie du profil de goûts.
+Spotify ne signale pas directement les titres passés et ne donne pas aux nouvelles applications les genres, les artistes similaires ni les recommandations. JamRelay ne prétend pas les avoir. Le tempo, la tonalité et l’ambiance viennent de ReccoBeats et ne font pas partie du profil de goûts.
 
 ## Le supprimer
 

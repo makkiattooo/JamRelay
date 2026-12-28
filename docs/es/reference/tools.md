@@ -144,25 +144,26 @@ Permiso: `library.read`.
 
 ### get_listening_history
 
-Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Listening duration and skips are not known.
+Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Use view telemetry for estimated listening time, probable skips, pauses, seeks and observed sessions; not a substitute for provider play counts.
 
 Permiso: `library.read`.
 
-| Parámetro        | Tipo                                                       | Significado                                                                       |
-| ---------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `group_by`       | `none`, `track`, `artist`, `album`, `day`, `month`, `hour` | por defecto: `none`                                                               |
-| `since`          | string                                                     | Inclusive ISO timestamp with UTC offset                                           |
-| `until`          | string                                                     | Exclusive ISO timestamp with UTC offset                                           |
-| `refresh`        | boolean                                                    | Fetch new plays; false reads only the stored database. por defecto: `true`        |
-| `time_zone`      | string                                                     | IANA time zone for calendar buckets. por defecto: `UTC`                           |
-| `artist_credit`  | `all`, `primary`                                           | Credit all artists or only the primary artist. por defecto: `all`                 |
-| `track_grouping` | `recording`, `release`                                     | Consolidate known recordings or count exact release IDs. por defecto: `recording` |
-| `days`           | integer                                                    | Only the last days                                                                |
-| `artist`         | string                                                     | Name contains                                                                     |
-| `track`          | string                                                     | URI, or title contains                                                            |
-| `limit`          | integer                                                    | por defecto: `20`                                                                 |
-| `offset`         | integer                                                    | por defecto: `0`                                                                  |
-| `connection_id`  | string                                                     | Account from get_connections; only needed when there are several                  |
+| Parámetro        | Tipo                                                                 | Significado                                                                                     |
+| ---------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `group_by`       | `none`, `track`, `artist`, `album`, `day`, `month`, `hour`, `device` | por defecto: `none`                                                                             |
+| `view`           | `history`, `telemetry`                                               | Provider-reported plays or separately observed playback time and events. por defecto: `history` |
+| `since`          | string                                                               | Inclusive ISO timestamp with UTC offset                                                         |
+| `until`          | string                                                               | Exclusive ISO timestamp with UTC offset                                                         |
+| `refresh`        | boolean                                                              | Fetch new plays; false reads only the stored database. por defecto: `true`                      |
+| `time_zone`      | string                                                               | IANA time zone for calendar buckets. por defecto: `UTC`                                         |
+| `artist_credit`  | `all`, `primary`                                                     | Credit all artists or only the primary artist. por defecto: `all`                               |
+| `track_grouping` | `recording`, `release`                                               | Consolidate known recordings or count exact release IDs. por defecto: `recording`               |
+| `days`           | integer                                                              | Only the last days                                                                              |
+| `artist`         | string                                                               | Name contains                                                                                   |
+| `track`          | string                                                               | URI, or title contains                                                                          |
+| `limit`          | integer                                                              | por defecto: `20`                                                                               |
+| `offset`         | integer                                                              | por defecto: `0`                                                                                |
+| `connection_id`  | string                                                               | Account from get_connections; only needed when there are several                                |
 
 ### get_top_items
 

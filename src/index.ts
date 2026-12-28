@@ -384,6 +384,7 @@ export function createApp(cfg: Config, provided?: Partial<AppDependencies>) {
   const services = createServices(registry, new TrackResolver(safeClient), {
     logger,
     syncMinutes: cfg.JAMRELAY_SYNC_MINUTES,
+    telemetrySeconds: cfg.JAMRELAY_TELEMETRY_SECONDS,
   });
   const mcpHandler = createMcpHandler(
     () => {
@@ -554,6 +555,7 @@ export async function startServer(
   );
   jobRunner.start();
   if (cfg.JAMRELAY_SYNC_MINUTES) services.taste.start();
+  services.telemetry.start();
   const server = app.listen(cfg.PORT, cfg.HOST, () =>
     logger.info(
       { event: 'startup', host: cfg.HOST, port: cfg.PORT },
@@ -565,7 +567,11 @@ export async function startServer(
     if (shuttingDown) return;
     shuttingDown = true;
     beginDraining();
-    const stopped = Promise.all([jobRunner.stop(), services.taste.stop()]);
+    const stopped = Promise.all([
+      jobRunner.stop(),
+      services.taste.stop(),
+      services.telemetry.stop(),
+    ]);
     logger.info({ event: 'shutdown', signal }, `${APP_NAME} shutdown requested`);
     let closed = false;
     const finish = () => {

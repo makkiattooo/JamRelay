@@ -15,6 +15,12 @@ Spotify zwraca maksymalnie 50 odtworzeń na stronę. JamRelay pobiera kolejne st
 
 W `get_listening_history` użyj `since` (włącznie), `until` (wyłącznie) i `time_zone` dla lokalnych dni, miesięcy i godzin doby. Ranking artystów domyślnie przypisuje odsłuch każdemu współwykonawcy raz; `artist_credit: primary` liczy tylko głównego artystę. Utwory są łączone według znanego ISRC lub identyfikatora kanonicznego; `track_grouping: release` rozdziela wydania. Pole window dotyczy filtrów, coverage całej bazy. API historii nie zwraca faktycznego czasu słuchania ani pominięć.
 
+## Telemetria odtwarzania
+
+JamRelay niezależnie od historii sprawdza postęp odtwarzania Spotify co 5 sekund podczas słuchania, rzadziej przy pauzie i bez odtwarzacza. Zapisuje szacowany czas słuchania w milisekundach, sesje, prawdopodobne pominięcia i ukończenia, powtórzenia, pauzy, wznowienia, przewijanie, zmianę urządzenia i luki pomiarów. Sesje telemetryczne nie zwiększają liczby odtworzeń z historii Spotify. Identyfikatory urządzeń są haszowane osobno dla każdego konta, a nazwy nie są zapisywane.
+
+W `get_listening_history` wybierz `view: telemetry` i opcjonalnie `group_by: track`, `artist`, `album`, `day`, `month`, `hour` lub `device`. Bez grupowania otrzymasz pojedyncze sesje. Obowiązują te same filtry dat, strefy czasowej i paginacji. Liczba sesji nie oznacza liczby streamów. `listened_ms` jest ostrożnym oszacowaniem na podstawie obserwowanego postępu, a nie długością utworu. Krótkie zdarzenia między pomiarami, aktywność offline i nieobserwowane fragmenty przejść lub przewijania nie są odtwarzane; pominięcia i ukończenia są szacowane, nie potwierdzone. Pomiar zaczyna się po uruchomieniu funkcji. `JAMRELAY_TELEMETRY_SECONDS=0` wyłącza zbieranie nowych pomiarów; można też wybrać interwał od 5 do 60 sekund. Wcześniejsze dane są nadal dostępne.
+
 ## Jak powstaje ocena
 
 Ocena od 0 do 1 łączy listy najczęściej słuchanych (30%), sympatię do artysty (25%), zapisane odtworzenia (20%, starsze liczą się mniej, po 90 dniach o połowę), zapisanie w bibliotece (15%) i obecność na Twoich playlistach (10%). Niedostępne źródła są pomijane i obniżają podaną pewność, a nie ocenę.
@@ -29,7 +35,7 @@ Ocena od 0 do 1 łączy listy najczęściej słuchanych (30%), sympatię do arty
 
 ## Czego nie może wiedzieć
 
-Spotify nie zgłasza pominięć, a nowym aplikacjom nie daje gatunków, podobnych artystów ani rekomendacji. JamRelay nie udaje, że je ma. Tempo, tonacja i nastrój pochodzą z ReccoBeats i nie są częścią profilu gustu.
+Spotify nie zgłasza bezpośrednio pominięć, a nowym aplikacjom nie daje gatunków, podobnych artystów ani rekomendacji. JamRelay nie udaje, że je ma. Tempo, tonacja i nastrój pochodzą z ReccoBeats i nie są częścią profilu gustu.
 
 ## Usuwanie
 
