@@ -4,7 +4,7 @@ import type { PlaybackAction } from '../../providers/capabilities.js';
 import { toPlaylistTrack } from '../../playlists/normalize.js';
 import { SOURCE_SCHEMA } from '../../playlists/sources.js';
 import type { PlaylistTrack } from '../../playlists/types.js';
-import { historyCoverage, listPlays, rankPlays } from '../../taste/history.js';
+import { historyCoverage, historyWindow, listPlays, rankPlays } from '../../taste/history.js';
 import { artistNeighbours, knownTracks, rankNext } from '../../taste/next.js';
 import { listPreferences, removePreference, setPreference } from '../../taste/preferences.js';
 import { syncStatus } from '../../taste/sync.js';
@@ -274,9 +274,32 @@ export const LISTENING_TOOLS = [
     name: 'get_listening_history',
     title: 'Listening history',
     description:
-      'Plays recorded by JamRelay, as a list or as most played tracks, artists or albums. Spotify only hands out the last 50 plays, so history grows from the day JamRelay was installed; coverage says what is recorded. Skips are not known.',
+      'Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Listening duration and skips are not known.',
     input: {
-      group_by: z.enum(['none', 'track', 'artist', 'album']).default('none'),
+      group_by: z
+        .enum(['none', 'track', 'artist', 'album', 'day', 'month', 'hour'])
+        .default('none'),
+      since: z.iso
+        .datetime({ offset: true })
+        .optional()
+        .describe('Inclusive ISO timestamp with UTC offset'),
+      until: z.iso
+        .datetime({ offset: true })
+        .optional()
+        .describe('Exclusive ISO timestamp with UTC offset'),
+      refresh: z
+        .boolean()
+        .default(true)
+        .describe('Fetch new plays; false reads only the stored database'),
+      time_zone: z.string().max(100).default('UTC').describe('IANA time zone for calendar buckets'),
+      artist_credit: z
+        .enum(['all', 'primary'])
+        .default('all')
+        .describe('Credit all artists or only the primary artist'),
+      track_grouping: z
+        .enum(['recording', 'release'])
+        .default('recording')
+        .describe('Consolidate known recordings or count exact release IDs'),
       days: z.number().int().min(1).max(3650).optional().describe('Only the last days'),
       artist: z.string().optional().describe('Name contains'),
       track: z.string().optional().describe('URI, or title contains'),
@@ -284,17 +307,37 @@ export const LISTENING_TOOLS = [
       offset,
     },
     run: async (args, call) => {
-      const fresh = await refreshHistory(call);
+      if (args.days !== undefined && args.since !== undefined)
+        throw invalid('Use days or since, not both.');
+      const until = args.until ? Date.parse(args.until) : undefined;
+      const since = args.since
+        ? Date.parse(args.since)
+        : args.days
+          ? (until ?? Date.now()) - args.days * DAY
+          : undefined;
+      if (since !== undefined && until !== undefined && since >= until)
+        throw invalid('since must be earlier than until.');
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: args.time_zone });
+      } catch {
+        throw invalid('Invalid IANA time zone.');
+      }
+      const fresh = args.refresh ? await refreshHistory(call) : {};
       const { connectionId } = call.connection.summary;
       const filter = {
         connectionId,
-        since: args.days ? Date.now() - args.days * DAY : undefined,
+        since,
+        until,
+        artistCredit: args.artist_credit,
+        trackGrouping: args.track_grouping,
+        timeZone: args.time_zone,
         artist: args.artist,
         track: args.track,
         limit: args.limit,
         offset: args.offset,
       };
       const coverage = historyCoverage(connectionId);
+      const window = historyWindow(filter);
       if (args.group_by !== 'none')
         return {
           items: rankPlays(filter, args.group_by).map(({ lastPlayed, ...row }) => ({
@@ -302,6 +345,12 @@ export const LISTENING_TOOLS = [
             last_played: iso(lastPlayed as number),
           })),
           coverage,
+          window,
+          ...(args.group_by === 'artist' ? { artist_credit: args.artist_credit } : {}),
+          ...(args.group_by === 'track' ? { track_grouping: args.track_grouping } : {}),
+          ...(['day', 'month', 'hour'].includes(args.group_by)
+            ? { time_zone: args.time_zone }
+            : {}),
           ...fresh,
         };
       const { total, items } = listPlays(filter);
@@ -311,6 +360,7 @@ export const LISTENING_TOOLS = [
           played_at: iso(playedAt),
         })),
         coverage,
+        window,
         ...fresh,
       };
     },

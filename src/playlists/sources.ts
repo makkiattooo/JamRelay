@@ -7,7 +7,7 @@ import {
   primaryEditions,
   type Release,
 } from '../catalog/discography.js';
-import { requireDatabase } from '../taste/history.js';
+import { artistCredits, requireDatabase } from '../taste/history.js';
 import { isDatabaseInitialized } from '../db/database.js';
 import { parseProviderIdentifier } from '../providers/identifiers.js';
 import { CapabilityUnavailableError } from '../providers/errors.js';
@@ -233,8 +233,8 @@ export async function loadSource(source: Source, context: SourceContext): Promis
         requireDatabase()
           .prepare(
             `SELECT provider_track_id id,provider_uri uri,title,artist,artist_id artistId,album,
-             album_id albumId,duration_ms durationMs,isrc,COUNT(*) plays,MAX(occurred_at) last
-             FROM listening_events WHERE connection_id=? AND occurred_at>=?
+             album_id albumId,duration_ms durationMs,isrc,evidence_json evidence,COUNT(*) plays,MAX(occurred_at) last
+             FROM listening_events WHERE connection_id=? AND event_type='played' AND occurred_at>=?
              GROUP BY provider_track_id ORDER BY plays DESC,last DESC LIMIT 2000`,
           )
           .all(connection.summary.connectionId, since) as any[]
@@ -243,9 +243,7 @@ export async function loadSource(source: Source, context: SourceContext): Promis
           id: row.id,
           uri: row.uri,
           name: row.title,
-          artists: String(row.artist)
-            .split(', ')
-            .map((name, index) => ({ name, ...(index ? {} : { id: row.artistId ?? undefined }) })),
+          artists: artistCredits(row),
           album: { id: row.albumId ?? undefined, name: row.album ?? '' },
           metadata: { durationMs: row.durationMs, isrc: row.isrc ?? undefined },
         }),

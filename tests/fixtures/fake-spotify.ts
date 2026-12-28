@@ -363,8 +363,9 @@ export function fakeSpotify() {
     }
     if (url.pathname === '/me/player/recently-played') {
       const after = Number(query.get('after') ?? 0);
+      const before = Number(query.get('before') ?? Number.MAX_SAFE_INTEGER);
       const list = plays
-        .filter((play) => play.at > after)
+        .filter((play) => play.at > after && play.at < before)
         .sort((a, b) => b.at - a.at)
         .slice(0, Number(query.get('limit')));
       return {

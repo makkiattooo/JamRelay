@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getDatabase } from '../src/db/database.js';
 import { SpotifyApiError } from '../src/spotify/errors.js';
+import { recordPlays } from '../src/taste/history.js';
 import { TasteProfile } from '../src/taste/profile.js';
 import { artistId, song, trackEntry, uriOf, type Entry } from './fixtures/fake-spotify.js';
 import { harness } from './fixtures/harness.js';
@@ -44,15 +45,131 @@ describe('listening history', () => {
     expect((await history({ group_by: 'artist' })).items[0]).toMatchObject({ name: 'Ann' });
     expect((await history({ group_by: 'album' })).items[0]).toMatchObject({ name: 'One' });
   });
-  it('admits a possible gap when none of the last 50 plays was known', async () => {
+  it('recovers all pages when more than 50 new plays are available', async () => {
     const h = await harness();
     play(h, trackEntry(999), 5 * DAY);
     await h.call('get_listening_history');
     for (let i = 0; i < 60; i++) play(h, trackEntry(i), HOUR + i * 60_000);
     expect((await h.call('get_listening_history')).coverage).toMatchObject({
+      plays: 61,
+      possible_gaps: 0,
+    });
+  });
+  it('reports suspected loss when paging cannot recover the previous watermark', async () => {
+    const h = await harness();
+    play(h, trackEntry(999), 5 * DAY);
+    await h.call('get_listening_history');
+    h.spotify.plays.length = 0;
+    for (let i = 0; i < 50; i++) play(h, trackEntry(i), HOUR + i * 60_000);
+    const result = await h.call('get_listening_history');
+    expect(result.coverage).toMatchObject({
       plays: 51,
       possible_gaps: 1,
+      last_scan: { pages: 2, received: 50, rejected: 0, stop_reason: 'exhausted' },
     });
+    expect((await h.call('get_listening_history')).coverage.possible_gaps).toBe(1);
+  });
+  it('does not advance the prior watermark when a later page fails', async () => {
+    const h = await harness();
+    play(h, trackEntry(999), 5 * DAY);
+    await h.call('get_listening_history');
+    const cursor = () =>
+      (
+        getDatabase().prepare("SELECT cursor FROM sync_state WHERE source='history'").get() as {
+          cursor: string;
+        }
+      ).cursor;
+    const before = cursor();
+    for (let i = 0; i < 60; i++) play(h, trackEntry(i), HOUR + i * 60_000);
+    h.spotify.faults.request = (_method, path) =>
+      path.includes('recently-played') && path.includes('before=')
+        ? new Error('offline')
+        : undefined;
+    expect((await h.call('get_listening_history')).warning).toContain('offline');
+    expect(cursor()).toBe(before);
+    h.spotify.faults.request = undefined;
+    expect((await h.call('get_listening_history')).coverage.plays).toBe(61);
+    expect(cursor()).not.toBe(before);
+  });
+  it('credits collaborators separately, with stable IDs and primary-only mode', async () => {
+    const h = await harness();
+    const at = Date.now();
+    h.spotify.plays.push(
+      { entry: song('One', 'The Weeknd'), at: at - HOUR },
+      { entry: song('Two', 'The Weeknd', { with: ['Playboi Carti'] }), at: at - 2 * HOUR },
+      { entry: song('Three', 'The Weeknd', { with: ['Future'] }), at: at - 3 * HOUR },
+      { entry: song('Four', 'Tyler, The Creator', { with: ['Kali Uchis'] }), at: at - 4 * HOUR },
+    );
+    const result = await h.call('get_listening_history', { group_by: 'artist' });
+    expect(result.items[0]).toMatchObject({
+      name: 'The Weeknd',
+      plays: 3,
+      id: artistId('The Weeknd'),
+    });
+    expect(result.items.map((row: any) => row.name)).toEqual(
+      expect.arrayContaining(['Playboi Carti', 'Future', 'Tyler, The Creator', 'Kali Uchis']),
+    );
+    expect(result.items).toHaveLength(5);
+    expect(
+      (await h.call('get_listening_history', { group_by: 'artist', artist_credit: 'primary' }))
+        .items,
+    ).toHaveLength(2);
+  });
+  it('groups known recordings across releases without merging unknown versions', async () => {
+    const h = await harness();
+    play(h, song('Title', 'Ann', { album: 'Single', isrc: 'USABC1234567' }), 3 * HOUR);
+    play(h, song('Title', 'Ann', { album: 'Deluxe', isrc: 'USABC1234567' }), 2 * HOUR);
+    play(h, song('Title', 'Ann', { album: 'Live', isrc: 'USABC1234568' }), HOUR);
+    const result = await h.call('get_listening_history', { group_by: 'track' });
+    expect(result.items.map((row: any) => row.plays)).toEqual([2, 1]);
+    expect(result.window).toMatchObject({ plays: 3, unique_releases: 3, unique_recordings: 2 });
+    expect(
+      (await h.call('get_listening_history', { group_by: 'track', track_grouping: 'release' }))
+        .items,
+    ).toHaveLength(3);
+  });
+  it('counts exact half-open windows and local calendar days', async () => {
+    const h = await harness();
+    const start = Date.parse('2026-03-28T23:00:00Z');
+    const end = Date.parse('2026-03-29T22:00:00Z');
+    for (const at of [start - 1, start, start + HOUR, end - 1, end])
+      h.spotify.plays.push({ entry: trackEntry(1), at });
+    const result = await h.call('get_listening_history', {
+      since: new Date(start).toISOString(),
+      until: new Date(end).toISOString(),
+      time_zone: 'Europe/Warsaw',
+      group_by: 'day',
+    });
+    expect(result.window.plays).toBe(3);
+    expect(result.coverage.plays).toBe(5);
+    expect(result.items).toEqual([expect.objectContaining({ name: '2026-03-29', plays: 3 })]);
+  });
+  it('deduplicates within an account, not across accounts, and excludes non-play events', async () => {
+    const h = await harness();
+    const track = { id: 'same', name: 'Title', artists: [{ id: 'a', name: 'Ann' }] };
+    const plays = [{ track, playedAt: Date.now() - HOUR }];
+    const account = (connectionId: string) => ({ provider: 'spotify', connectionId });
+    expect(recordPlays(account('spotify-default'), plays)).toBe(1);
+    expect(recordPlays(account('other'), plays)).toBe(1);
+    expect(recordPlays(account('spotify-default'), plays)).toBe(0);
+    getDatabase()
+      .prepare(
+        "UPDATE listening_events SET event_type='skipped' WHERE connection_id='spotify-default'",
+      )
+      .run();
+    const result = await h.call('get_listening_history', { group_by: 'track' });
+    expect(result.coverage.plays).toBe(0);
+    expect(result.items).toEqual([]);
+  });
+  it('coalesces overlapping reads for one connection', async () => {
+    const h = await harness();
+    play(h, trackEntry(1), HOUR);
+    const connection = h.registry();
+    const a = h.services.taste.refreshHistory(connection);
+    const b = h.services.taste.refreshHistory(connection);
+    expect(a).toBe(b);
+    await Promise.all([a, b]);
+    expect(h.spotify.requests.filter((x) => x.includes('recently-played'))).toHaveLength(1);
   });
   it('still answers from the database when Spotify does not', async () => {
     const h = await harness();

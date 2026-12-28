@@ -11,7 +11,9 @@ JamRelay ranks music by what it has seen of your listening. Everything stays in 
 | Saved tracks and albums, followed artists, your own playlists | daily                  |
 | What you said you like, dislike or exclude                    | at once                |
 
-Spotify only reveals the last 50 plays. History therefore begins when JamRelay starts watching, and grows from there. If more than 50 tracks were played between two checks, a possible gap is reported. Set the interval with `JAMRELAY_SYNC_MINUTES`; `0` turns background reading off.
+Spotify returns up to 50 plays per page. JamRelay walks older cursors (up to 25 pages per scan) and checks overlap with previously recorded plays. The first scan after upgrading also attempts to recover available older history. Provider retention and unobserved gaps can still prevent a complete history. Set the interval with `JAMRELAY_SYNC_MINUTES`; `0` turns background reading off.
+
+Use `get_listening_history` with `since` (inclusive), `until` (exclusive) and `time_zone` for local calendar buckets (day, month, hour of day). Artist rankings credit every artist once per play by default; select `artist_credit: primary` for primary-only counts. Tracks consolidate known ISRCs or canonical IDs by default; select `track_grouping: release` for exact track IDs. The window counts matching observed plays, while coverage describes the whole collection. Actual listening time and skips are not provided by the recently played endpoint.
 
 ## How a score is made
 

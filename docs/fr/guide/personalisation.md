@@ -11,7 +11,7 @@ JamRelay classe la musique d’après ce qu’il a vu de vos écoutes. Tout rest
 | Titres et albums enregistrés, artistes suivis, vos propres playlists | chaque jour                   |
 | Ce que vous avez dit aimer, ne pas aimer ou exclure                  | immédiatement                 |
 
-Spotify ne révèle que les 50 dernières écoutes. L’historique commence donc quand JamRelay se met à observer, puis s’allonge à partir de là. Si plus de 50 titres ont été écoutés entre deux vérifications, un trou possible est signalé. Réglez l’intervalle avec `JAMRELAY_SYNC_MINUTES` ; `0` désactive la lecture en arrière-plan.
+Spotify renvoie jusqu’à 50 écoutes par page. JamRelay parcourt les pages suivantes (jusqu’à 25 par analyse) et vérifie leur recoupement avec les données enregistrées. La première analyse après une mise à jour tente aussi de récupérer l’historique ancien disponible. La rétention du fournisseur peut toujours empêcher un historique complet. Réglez l’intervalle avec `JAMRELAY_SYNC_MINUTES` ; `0` désactive la lecture en arrière-plan.
 
 ## Comment un score est calculé
 

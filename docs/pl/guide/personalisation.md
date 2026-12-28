@@ -11,7 +11,9 @@ JamRelay układa ranking muzyki na podstawie tego, co zaobserwował. Wszystko zo
 | Zapisane utwory i albumy, obserwowani artyści, własne playlisty             | codziennie               |
 | To, co lubisz, czego nie lubisz lub co wykluczasz                           | od razu                  |
 
-Spotify ujawnia tylko 50 ostatnich odtworzeń. Historia zaczyna się więc wtedy, gdy JamRelay zaczyna ją śledzić, i rośnie od tego momentu. Jeśli między sprawdzeniami zagrało ponad 50 utworów, zobaczysz informację o możliwej luce. Odstęp ustawia `JAMRELAY_SYNC_MINUTES`; `0` wyłącza odczyt w tle.
+Spotify zwraca maksymalnie 50 odtworzeń na stronę. JamRelay pobiera kolejne strony (do 25 na skan) i sprawdza ich pokrycie z zapisaną historią. Pierwszy skan po aktualizacji próbuje również odzyskać dostępną starszą historię. Retencja dostawcy i niewykryte luki nadal mogą ograniczyć kompletność. Odstęp ustawia `JAMRELAY_SYNC_MINUTES`; `0` wyłącza odczyt w tle.
+
+W `get_listening_history` użyj `since` (włącznie), `until` (wyłącznie) i `time_zone` dla lokalnych dni, miesięcy i godzin doby. Ranking artystów domyślnie przypisuje odsłuch każdemu współwykonawcy raz; `artist_credit: primary` liczy tylko głównego artystę. Utwory są łączone według znanego ISRC lub identyfikatora kanonicznego; `track_grouping: release` rozdziela wydania. Pole window dotyczy filtrów, coverage całej bazy. API historii nie zwraca faktycznego czasu słuchania ani pominięć.
 
 ## Jak powstaje ocena
 

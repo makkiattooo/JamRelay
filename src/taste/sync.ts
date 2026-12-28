@@ -1,14 +1,16 @@
 import type { Logger } from 'pino';
 import { pruneCache } from '../catalog/cache.js';
 import { isDatabaseInitialized } from '../db/database.js';
-import type { MusicCandidate } from '../music/normalize.js';
 import type { ProviderRegistry } from '../providers/registry.js';
 import type { ProviderConnection } from '../providers/types.js';
 import { toPlaylistTrack } from '../playlists/normalize.js';
-import { recordPlays, requireDatabase } from './history.js';
+import { recordPlays, requireDatabase, type Play } from './history.js';
 
 const DAY = 86_400_000;
 const MAX_SAVED = 5000;
+const HISTORY_PAGE_SIZE = 50;
+const HISTORY_MAX_PAGES = 25;
+const HISTORY_OVERLAP = 10 * 60_000;
 const MAX_PLAYLISTS = 100;
 const MAX_PLAYLIST_TRACKS = 1000;
 
@@ -35,10 +37,17 @@ export type SyncReport = Record<
 const stateOf = (connectionId: string, source: string) =>
   requireDatabase()
     .prepare(
-      'SELECT cursor,revision,items,last_success_at lastSuccess FROM sync_state WHERE connection_id=? AND source=?',
+      'SELECT cursor,revision,items,last_success_at lastSuccess,retry_at retryAt,history_stop_reason stopReason FROM sync_state WHERE connection_id=? AND source=?',
     )
     .get(connectionId, source) as
-    | { cursor: string | null; revision: string | null; items: number; lastSuccess: number | null }
+    | {
+        cursor: string | null;
+        revision: string | null;
+        items: number;
+        lastSuccess: number | null;
+        retryAt: number | null;
+        stopReason: string | null;
+      }
     | undefined;
 
 function markSuccess(
@@ -53,7 +62,7 @@ function markSuccess(
        VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(connection_id,source) DO UPDATE SET
        cursor=COALESCE(excluded.cursor,cursor),revision=excluded.revision,items=excluded.items,
        truncated=excluded.truncated,gaps=gaps+excluded.gaps,last_success_at=excluded.last_success_at,
-       last_error=NULL,last_error_at=NULL`,
+       last_error=NULL,last_error_at=NULL,retry_at=NULL`,
     )
     .run(
       connectionId,
@@ -68,14 +77,30 @@ function markSuccess(
     );
 }
 
-function markFailure(connectionId: string, source: string, error: string) {
+function markFailure(
+  connectionId: string,
+  source: string,
+  error: string,
+  status?: number,
+  retryAfter?: number,
+) {
   const now = Date.now();
   requireDatabase()
     .prepare(
-      `INSERT INTO sync_state (connection_id,source,started_at,last_error,last_error_at) VALUES (?,?,?,?,?)
-       ON CONFLICT(connection_id,source) DO UPDATE SET last_error=excluded.last_error,last_error_at=excluded.last_error_at`,
+      `INSERT INTO sync_state (connection_id,source,started_at,last_error,last_error_at,retry_at) VALUES (?,?,?,?,?,?)
+       ON CONFLICT(connection_id,source) DO UPDATE SET last_error=excluded.last_error,last_error_at=excluded.last_error_at,retry_at=excluded.retry_at`,
     )
-    .run(connectionId, source, now, error.slice(0, 300), now);
+    .run(
+      connectionId,
+      source,
+      now,
+      error.slice(0, 300),
+      now,
+      now +
+        (status === 403
+          ? DAY
+          : Math.max(60_000, Number.isFinite(retryAfter) ? retryAfter! * 1000 : 0)),
+    );
 }
 
 /** Replaces everything known from one source in a single transaction. */
@@ -165,6 +190,7 @@ export class TasteSync {
   private timer?: ReturnType<typeof setTimeout>;
   private running?: Promise<unknown>;
   private stopped = true;
+  private historyRunning = new Map<string, Promise<number>>();
   constructor(
     private readonly registry: ProviderRegistry,
     private readonly options: { intervalMinutes: number; logger?: Logger },
@@ -179,6 +205,7 @@ export class TasteSync {
     this.stopped = true;
     clearTimeout(this.timer);
     await this.running;
+    await Promise.allSettled(this.historyRunning.values());
   }
   private schedule(ms: number) {
     if (this.stopped) return;
@@ -218,8 +245,11 @@ export class TasteSync {
   private async syncConnection(connection: ProviderConnection, force: boolean) {
     const report: SyncReport = {};
     const id = connection.summary.connectionId;
-    const due = (source: string, every: number) =>
-      force || Date.now() - (stateOf(id, source)?.lastSuccess ?? 0) >= every;
+    const due = (source: string, every: number) => {
+      const state = stateOf(id, source);
+      const now = Date.now();
+      return force || (now >= (state?.retryAt ?? 0) && now - (state?.lastSuccess ?? 0) >= every);
+    };
     const step = async (source: string, every: number, work: () => Promise<number | null>) => {
       if (!due(source, every)) return;
       try {
@@ -233,7 +263,8 @@ export class TasteSync {
             : error instanceof Error
               ? error.message
               : 'failed';
-        markFailure(id, source, message);
+        if (source !== 'history')
+          markFailure(id, source, message, code, (error as { retryAfter?: number })?.retryAfter);
         report[source] = { status: 'failed', error: message };
       }
     };
@@ -305,26 +336,129 @@ export class TasteSync {
     return report;
   }
 
+  /** Coalesce manual reads and background sync for each account. */
+  refreshHistory(connection: ProviderConnection): Promise<number> {
+    const id = connection.summary.connectionId;
+    const existing = this.historyRunning.get(id);
+    if (existing) return existing;
+    const work = this.scanHistory(connection)
+      .catch((error: unknown) => {
+        const status = (error as { status?: number })?.status;
+        const message = error instanceof Error ? error.message : 'History refresh failed';
+        markFailure(id, 'history', message, status, (error as { retryAfter?: number })?.retryAfter);
+        throw error;
+      })
+      .finally(() => this.historyRunning.delete(id));
+    this.historyRunning.set(id, work);
+    return work;
+  }
+
   /**
-   * Spotify only remembers the last 50 plays. When none of them was seen before, plays
-   * in between may be missing, and that is recorded instead of being hidden.
+   * Read newest first, then walk exclusive before cursors until the previous
+   * watermark plus an overlap is reached, or the provider exhausts its history.
+   * Keep the old watermark on errors; replaying pages is idempotent.
    */
-  async refreshHistory(connection: ProviderConnection) {
+  private async scanHistory(connection: ProviderConnection) {
     if (!connection.history) return 0;
     const { connectionId, provider } = connection.summary;
-    const page = (await connection.history!.getRecentlyPlayed({ limit: 50 })) as {
-      items: Array<{ playedAt: string; contextUri?: string; track: MusicCandidate | null }>;
-    };
-    const plays = page.items.filter((item) => item.track && item.playedAt);
-    const times = plays.map((play) => Date.parse(play.playedAt));
-    const cursor = Number(stateOf(connectionId, 'history')?.cursor ?? 0);
-    const added = recordPlays({ provider, connectionId }, plays);
-    const newest = Math.max(cursor, ...times);
+    const db = requireDatabase();
+    const state = stateOf(connectionId, 'history');
+    const bootstrap = !state?.stopReason;
+    const previous = Number(state?.cursor ?? 0);
+    const cursor = Number.isFinite(previous) ? previous : 0;
+    const known = db.prepare(`SELECT 1 FROM listening_events WHERE provider_id=? AND connection_id=?
+      AND provider_track_id=? AND occurred_at=? AND event_type='played' LIMIT 1`);
+    let before: number | undefined;
+    let pages = 0,
+      received = 0,
+      rejected = 0,
+      added = 0;
+    let newest = cursor;
+    let overlap = false;
+    let stopReason = 'page_limit';
+    let fullPage = false;
+    for (let i = 0; i < HISTORY_MAX_PAGES; i++) {
+      const page = (await connection.history.getRecentlyPlayed({
+        limit: HISTORY_PAGE_SIZE,
+        ...(before === undefined ? {} : { before }),
+      })) as { items: Play[]; next?: string | null; cursors?: { before?: string } | null };
+      if (!Array.isArray(page.items)) throw new Error('Invalid listening history response');
+      pages++;
+      received += page.items.length;
+      fullPage ||= page.items.length >= HISTORY_PAGE_SIZE;
+      const valid: Play[] = [];
+      const times: number[] = [];
+      for (const item of page.items) {
+        const at = typeof item?.playedAt === 'number' ? item.playedAt : Date.parse(item?.playedAt);
+        if (!Number.isSafeInteger(at) || at < 0 || at > Date.now() + 5 * 60_000) {
+          rejected++;
+          continue;
+        }
+        times.push(at);
+        if (!item.track?.id) {
+          rejected++;
+          continue;
+        }
+        if (cursor && at <= cursor && known.get(provider, connectionId, item.track.id, at))
+          overlap = true;
+        newest = Math.max(newest, at);
+        valid.push(item);
+      }
+      added += recordPlays({ provider, connectionId }, valid);
+      if (!page.items.length) {
+        stopReason = 'exhausted';
+        break;
+      }
+      if (!times.length) {
+        stopReason = 'invalid_page';
+        break;
+      }
+      const oldest = Math.min(...times);
+      if (!bootstrap && cursor && overlap && oldest <= cursor - HISTORY_OVERLAP) {
+        stopReason = 'overlap';
+        break;
+      }
+      if (page.items.length < HISTORY_PAGE_SIZE && !page.next) {
+        stopReason = 'exhausted';
+        break;
+      }
+      // A full page may have a cursor but no next link. Probe it once rather than
+      // assuming fifty is the lifetime retention limit.
+      const rawBefore = Number(page.cursors?.before);
+      const next =
+        Number.isSafeInteger(rawBefore) && rawBefore > 0 && rawBefore <= oldest
+          ? rawBefore
+          : oldest;
+      if (before !== undefined && next >= before) {
+        stopReason = 'cursor_stalled';
+        break;
+      }
+      before = next;
+    }
+    const incomplete =
+      stopReason === 'page_limit' ||
+      stopReason === 'cursor_stalled' ||
+      stopReason === 'invalid_page';
+    const gap =
+      rejected > 0 || incomplete || Boolean(cursor && received && !overlap && newest > cursor);
     markSuccess(connectionId, 'history', {
-      cursor: String(newest),
+      cursor: String(incomplete ? cursor : newest),
       items: added,
-      gap: cursor > 0 && page.items.length >= 50 && Math.min(...times) > cursor,
+      gap,
+      truncated: incomplete,
     });
+    db.prepare(
+      `UPDATE sync_state SET history_pages=?,history_received=?,history_rejected=?,
+      history_stop_reason=?,history_bootstrap_limited=MAX(history_bootstrap_limited,?)
+      WHERE connection_id=? AND source='history'`,
+    ).run(
+      pages,
+      received,
+      rejected,
+      stopReason,
+      Number(bootstrap && (fullPage || incomplete)),
+      connectionId,
+    );
     return added;
   }
 
@@ -427,7 +561,7 @@ export const syncStatus = (connectionId: string) =>
   (
     requireDatabase()
       .prepare(
-        `SELECT source,items,truncated,gaps,last_success_at lastSuccess,last_error lastError
+        `SELECT source,items,truncated,gaps,last_success_at lastSuccess,last_error lastError,retry_at retryAt
          FROM sync_state WHERE connection_id=? AND source NOT LIKE 'playlist:%' ORDER BY source`,
       )
       .all(connectionId) as any[]
@@ -438,6 +572,7 @@ export const syncStatus = (connectionId: string) =>
     ...(row.truncated ? { truncated: true } : {}),
     ...(row.gaps ? { possible_gaps: row.gaps } : {}),
     ...(row.lastError ? { error: row.lastError } : {}),
+    ...(row.retryAt ? { retry_at: new Date(row.retryAt).toISOString() } : {}),
   }));
 
 export const listSyncedConnections = () =>

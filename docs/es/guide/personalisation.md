@@ -11,7 +11,7 @@ JamRelay clasifica la música según lo que ha visto de lo que escuchas. Todo se
 | Pistas y álbumes guardados, artistas que sigues, tus propias playlists | cada día                    |
 | Lo que dijiste que te gusta, no te gusta o quieres excluir             | al momento                  |
 
-Spotify solo muestra las últimas 50 reproducciones. Por eso el historial empieza cuando JamRelay comienza a observar y crece a partir de ahí. Si se reprodujeron más de 50 pistas entre dos comprobaciones, se avisa de un posible hueco. Ajusta el intervalo con `JAMRELAY_SYNC_MINUTES`; `0` desactiva la lectura en segundo plano.
+Spotify devuelve hasta 50 reproducciones por página. JamRelay recorre otras páginas (hasta 25 por consulta) y comprueba la coincidencia con el historial guardado. La primera consulta tras actualizar también intenta recuperar datos anteriores disponibles. La retención del proveedor puede impedir un historial completo. Ajusta el intervalo con `JAMRELAY_SYNC_MINUTES`; `0` desactiva la lectura en segundo plano.
 
 ## Cómo se calcula una puntuación
 

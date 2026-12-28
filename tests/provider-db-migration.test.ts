@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { closeDatabase, initializeDatabase } from '../src/db/database.js';
@@ -111,6 +111,61 @@ describe('provider-aware state migration', () => {
     expect(listProviderConnections()).toHaveLength(1);
   });
 
+  it('preserves every existing 0016 history column and row through the integrity upgrade', async () => {
+    const { root, oldDir, migrationsDir } = await migrationFixture();
+    for (const name of await readdir(migrationsDir)) {
+      if (name.endsWith('.sql') && name < '0017')
+        await writeFile(join(oldDir, name), await readFile(join(migrationsDir, name)));
+    }
+    const old = initializeDatabase({ dataDir: root, migrationsDir: oldDir });
+    old
+      .prepare(
+        `INSERT INTO listening_events(id,spotify_track_id,track_uri,title,artist,album,occurred_at,source,event_type,session_id,progress_ms,duration_ms,evidence_json,created_at,canonical_track_id,provider_id,connection_id,provider_track_id,provider_uri,artist_id,album_id,isrc,context_uri)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      )
+      .run(
+        'legacy',
+        'track',
+        'spotify:track:track',
+        'Title',
+        'Artist, Guest',
+        'Album',
+        123,
+        'recently_played',
+        'played',
+        'session',
+        100,
+        200,
+        '{"artists":["Artist","Guest"]}',
+        456,
+        123,
+        'spotify',
+        'spotify-default',
+        'track',
+        'spotify:track:track',
+        'artist1',
+        'album1',
+        'USABC1234567',
+        'spotify:playlist:test',
+      );
+    old
+      .prepare(
+        "INSERT INTO sync_state(connection_id,source,cursor,items,gaps,last_success_at) VALUES ('spotify-default','history','123',12,2,456)",
+      )
+      .run();
+    const rows = old.prepare('SELECT * FROM listening_events').all();
+    closeDatabase();
+    const db = initializeDatabase({ dataDir: root, migrationsDir });
+    expect(db.prepare('SELECT * FROM listening_events').all()).toEqual(rows);
+    expect(db.prepare('PRAGMA integrity_check').get()).toEqual({ integrity_check: 'ok' });
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+    expect(
+      db
+        .prepare("SELECT cursor,items,gaps,last_success_at FROM sync_state WHERE source='history'")
+        .get(),
+    ).toEqual({ cursor: '123', items: 12, gaps: 2, last_success_at: 456 });
+    closeDatabase();
+  });
   it('allows two provider mappings for one canonical track without storing credentials', async () => {
     const { root, migrationsDir } = await migrationFixture();
     const db = initializeDatabase({ dataDir: root, migrationsDir });

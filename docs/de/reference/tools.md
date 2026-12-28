@@ -144,19 +144,25 @@ Berechtigung: `library.read`.
 
 ### get_listening_history
 
-Plays recorded by JamRelay, as a list or as most played tracks, artists or albums. Spotify only hands out the last 50 plays, so history grows from the day JamRelay was installed; coverage says what is recorded. Skips are not known.
+Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Listening duration and skips are not known.
 
 Berechtigung: `library.read`.
 
-| Parameter       | Typ                                | Bedeutung                                                        |
-| --------------- | ---------------------------------- | ---------------------------------------------------------------- |
-| `group_by`      | `none`, `track`, `artist`, `album` | Standard: `none`                                                 |
-| `days`          | integer                            | Only the last days                                               |
-| `artist`        | string                             | Name contains                                                    |
-| `track`         | string                             | URI, or title contains                                           |
-| `limit`         | integer                            | Standard: `20`                                                   |
-| `offset`        | integer                            | Standard: `0`                                                    |
-| `connection_id` | string                             | Account from get_connections; only needed when there are several |
+| Parameter        | Typ                                                        | Bedeutung                                                                      |
+| ---------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `group_by`       | `none`, `track`, `artist`, `album`, `day`, `month`, `hour` | Standard: `none`                                                               |
+| `since`          | string                                                     | Inclusive ISO timestamp with UTC offset                                        |
+| `until`          | string                                                     | Exclusive ISO timestamp with UTC offset                                        |
+| `refresh`        | boolean                                                    | Fetch new plays; false reads only the stored database. Standard: `true`        |
+| `time_zone`      | string                                                     | IANA time zone for calendar buckets. Standard: `UTC`                           |
+| `artist_credit`  | `all`, `primary`                                           | Credit all artists or only the primary artist. Standard: `all`                 |
+| `track_grouping` | `recording`, `release`                                     | Consolidate known recordings or count exact release IDs. Standard: `recording` |
+| `days`           | integer                                                    | Only the last days                                                             |
+| `artist`         | string                                                     | Name contains                                                                  |
+| `track`          | string                                                     | URI, or title contains                                                         |
+| `limit`          | integer                                                    | Standard: `20`                                                                 |
+| `offset`         | integer                                                    | Standard: `0`                                                                  |
+| `connection_id`  | string                                                     | Account from get_connections; only needed when there are several               |
 
 ### get_top_items
 

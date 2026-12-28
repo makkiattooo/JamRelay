@@ -11,7 +11,7 @@ JamRelay ordnet Musik danach, was es von deinem Hören gesehen hat. Alles bleibt
 | Gespeicherte Titel und Alben, gefolgte Künstler, deine eigenen Playlists | täglich              |
 | Was du als gemocht, nicht gemocht oder ausgeschlossen angegeben hast     | sofort               |
 
-Spotify gibt nur die letzten 50 Wiedergaben preis. Der Verlauf beginnt daher, wenn JamRelay anfängt zuzusehen, und wächst von da an. Wurden zwischen zwei Abfragen mehr als 50 Titel gespielt, wird eine mögliche Lücke gemeldet. Das Intervall stellst du mit `JAMRELAY_SYNC_MINUTES` ein; `0` schaltet das Lesen im Hintergrund ab.
+Spotify liefert bis zu 50 Wiedergaben pro Seite. JamRelay liest weitere Seiten (bis zu 25 pro Durchlauf) und prüft die Überlappung mit gespeicherten Wiedergaben. Der erste Durchlauf nach einem Upgrade versucht auch, verfügbare ältere Daten nachzuholen. Die Aufbewahrungsdauer des Anbieters kann die Vollständigkeit weiterhin begrenzen. Das Intervall stellst du mit `JAMRELAY_SYNC_MINUTES` ein; `0` schaltet das Lesen im Hintergrund ab.
 
 ## Wie eine Bewertung entsteht
 
