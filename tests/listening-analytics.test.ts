@@ -83,11 +83,58 @@ describe('local listening analytics', () => {
       api_records: 1,
       imported_records: 2,
       listened_ms: 35000,
+      estimated_plays: 1,
+      estimated_listened_ms: 180000,
+      total_listened_ms: 215000,
+      unknown_time_plays: 0,
       nominal_duration_ms: 540000,
     });
     expect(result.coverage.api_records_suppressed_in_window).toBe(2);
     expect(h.spotify.requests).toEqual([]);
     expect(listeningReport({ connectionId: account, source: 'history' }).summary.plays).toBe(3);
+  });
+  it('ranks API estimates by time, preserves unknowns and replaces estimates with imports', async () => {
+    await harness();
+    recordPlays(target, [play('a', start), play('b', start + 10000), play('c', start + 20000)]);
+    getDatabase()
+      .prepare("UPDATE listening_events SET duration_ms=NULL WHERE provider_track_id='c'")
+      .run();
+    const opts = { connectionId: account, sort: 'time' as const };
+    const before = listeningReport(opts);
+    expect(before.summary).toMatchObject({
+      listened_ms: null,
+      estimated_plays: 2,
+      estimated_listened_ms: 360000,
+      total_listened_ms: 360000,
+      unknown_time_plays: 1,
+    });
+    expect(before.items.find((r) => r.name === 'Song c')).toMatchObject({
+      estimated_listened_ms: null,
+      total_listened_ms: null,
+      unknown_time_plays: 1,
+    });
+    importSpotifyHistory(account, [row('a', 0, 0)], false, true);
+    const after = listeningReport(opts);
+    expect(after.summary).toMatchObject({
+      plays: 3,
+      measured_plays: 1,
+      listened_ms: 0,
+      estimated_plays: 1,
+      estimated_listened_ms: 180000,
+      total_listened_ms: 180000,
+      unknown_time_plays: 1,
+    });
+    expect(after.items[0]).toMatchObject({ name: 'Song b', total_listened_ms: 180000 });
+    expect(after.activity.monthly[0]).toMatchObject({
+      total_listened_ms: 180000,
+      unknown_time_plays: 1,
+    });
+    expect(listeningReport({ ...opts, source: 'imported' }).summary).toMatchObject({
+      measured_plays: 1,
+      listened_ms: 0,
+      estimated_listened_ms: null,
+      total_listened_ms: 0,
+    });
   });
   it('rejects invalid rows without claiming coverage; isolates accounts', async () => {
     await harness();

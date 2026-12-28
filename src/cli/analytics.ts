@@ -23,6 +23,9 @@ const labels = {
     'No measured time',
     'Hour of day',
     'Source',
+    'Listening time (measured + estimated)',
+    'Estimated time (full track assumption)',
+    'Records with unknown time',
   ],
   pl: [
     'Analityka słuchania',
@@ -45,6 +48,9 @@ const labels = {
     'Brak zmierzonego czasu',
     'Godzina doby',
     'Źródło',
+    'Czas słuchania (zmierzony + szacowany)',
+    'Szacowany czas (założenie pełnych utworów)',
+    'Zdarzenia bez informacji o czasie',
   ],
   de: [
     'Hörstatistik',
@@ -67,6 +73,9 @@ const labels = {
     'Keine gemessene Zeit',
     'Tagesstunde',
     'Quelle',
+    'Hörzeit (gemessen + geschätzt)',
+    'Geschätzte Zeit (vollständige Titel angenommen)',
+    'Einträge mit unbekannter Zeit',
   ],
   fr: [
     'Statistiques d’écoute',
@@ -89,6 +98,9 @@ const labels = {
     'Aucun temps mesuré',
     'Heure',
     'Source',
+    'Temps d’écoute (mesuré + estimé)',
+    'Temps estimé (titres complets supposés)',
+    'Événements sans durée connue',
   ],
   es: [
     'Estadísticas de escucha',
@@ -111,6 +123,9 @@ const labels = {
     'Sin tiempo medido',
     'Hora del día',
     'Fuente',
+    'Tiempo de escucha (medido + estimado)',
+    'Tiempo estimado (pistas completas supuestas)',
+    'Registros sin tiempo conocido',
   ],
 } satisfies Record<Language, string[]>;
 export const analyticsLabel = (index: number, language = currentLanguage()) =>
@@ -122,10 +137,14 @@ export function formatAnalytics(
   const l = (i: number) => analyticsLabel(i, language),
     s = report.summary;
   const n = (v: number) => new Intl.NumberFormat(language).format(v);
+  const minutes = (ms: number | null) => (ms === null ? '—' : n(Math.round(ms / 60000)) + ' min');
   const max = Math.max(1, ...report.activity.hours);
   return [
     `${l(19)}: ${report.source} · ${report.time_zone}`,
     `${l(10)}: ${n(s.plays)} (API: ${n(s.api_records)}, import: ${n(s.imported_records)})`,
+    `${l(20)}: ${minutes(s.total_listened_ms)}`,
+    `${l(21)}: ${minutes(s.estimated_listened_ms)}`,
+    `${l(22)}: ${n(s.unknown_time_plays)}`,
     `${l(11)}: ${s.listened_ms === null ? l(17) : n(Math.round(s.listened_ms / 60000)) + ' min'}`,
     `${l(12)}: ${n(s.unique_tracks)} · ${l(13)}: ${n(s.unique_artists)}`,
     `${l(14)}: ${s.active_days} · ${l(15)}: ${s.longest_active_day_streak}`,
@@ -135,7 +154,7 @@ export function formatAnalytics(
       .slice(0, 20)
       .map(
         (r, i) =>
-          `${i + 1}. ${plainText(r.name)} — ${n(r.plays)}${r.listened_ms === null ? '' : ' · ' + n(Math.round(r.listened_ms / 60000)) + ' min'}`,
+          `${i + 1}. ${plainText(r.name)} — ${n(r.plays)}${r.total_listened_ms === null ? '' : ' · ' + (r.estimated_plays || r.unknown_time_plays ? '≈' : '') + minutes(r.total_listened_ms)}`,
       ),
     '',
     l(18),
@@ -184,6 +203,8 @@ const groupLabels: Record<string, string[]> = {
     'Décennies de parution',
     'Décadas de lanzamiento',
   ],
+  plays: ['Play count', 'Liczba odtworzeń', 'Wiedergaben', 'Nombre de lectures', 'Reproducciones'],
+  time: ['Listening time', 'Czas słuchania', 'Hörzeit', 'Temps d’écoute', 'Tiempo de escucha'],
   combined: [
     'Combined sources',
     'Połączone źródła',

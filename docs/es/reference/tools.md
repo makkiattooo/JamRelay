@@ -144,7 +144,7 @@ Permiso: `library.read`.
 
 ### get_listening_history
 
-Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Use view analytics for local advanced rankings, imported listening time and activity. Legacy telemetry is read-only.
+Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Use view analytics for local advanced rankings, measured imported time, full-track estimates and activity. Legacy telemetry is read-only.
 
 Permiso: `library.read`.
 
@@ -153,7 +153,7 @@ Permiso: `library.read`.
 | `group_by`         | `none`, `track`, `artist`, `album`, `day`, `week`, `month`, `year`, `hour`, `weekday`, `artist_pair`, `platform`, `playlist`, `duration`, `decade`, `device` | por defecto: `none`                                                                                |
 | `view`             | `history`, `analytics`, `telemetry`                                                                                                                          | Provider history, local analytics or archived telemetry. por defecto: `history`                    |
 | `analytics_source` | `combined`, `history`, `imported`                                                                                                                            | Combined uses complete imported batch ranges in preference to API records. por defecto: `combined` |
-| `analytics_sort`   | `plays`, `time`                                                                                                                                              | Rank by records or measured imported time. por defecto: `plays`                                    |
+| `analytics_sort`   | `plays`, `time`                                                                                                                                              | Rank by records or total available listening time (measured plus estimated). por defecto: `plays`  |
 | `min_imported_ms`  | integer                                                                                                                                                      | Minimum duration of imported records only. por defecto: `0`                                        |
 | `since`            | string                                                                                                                                                       | Inclusive ISO timestamp with UTC offset                                                            |
 | `until`            | string                                                                                                                                                       | Exclusive ISO timestamp with UTC offset                                                            |

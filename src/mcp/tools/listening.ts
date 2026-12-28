@@ -276,7 +276,7 @@ export const LISTENING_TOOLS = [
     name: 'get_listening_history',
     title: 'Listening history',
     description:
-      'Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Use view analytics for local advanced rankings, imported listening time and activity. Legacy telemetry is read-only.',
+      'Observed plays, rankings and calendar buckets. Sync walks available Spotify history pages; coverage reports limitations, not completeness. Use view analytics for local advanced rankings, measured imported time, full-track estimates and activity. Legacy telemetry is read-only.',
     input: {
       group_by: z.enum(['none', ...ANALYTICS_GROUPS, 'device']).default('none'),
       view: z
@@ -290,7 +290,7 @@ export const LISTENING_TOOLS = [
       analytics_sort: z
         .enum(['plays', 'time'])
         .default('plays')
-        .describe('Rank by records or measured imported time'),
+        .describe('Rank by records or total available listening time (measured plus estimated)'),
       min_imported_ms: z
         .number()
         .int()

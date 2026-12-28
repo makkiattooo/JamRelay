@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Listening analytics now report estimated full-track time for API history, measured export time, combined totals and unknown-duration counts separately. Time rankings, CLI and TUI use the available combined time without extra Spotify requests.
+
 ## 2.4.0 — 2026-12-28
 
 ### Added

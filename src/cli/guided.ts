@@ -1736,6 +1736,15 @@ export async function onboard() {
               [a(19), a(19), a(19)],
             );
             if (!source) continue;
+            const sort = await section(
+              a(16),
+              (['plays', 'time'] as const).map((value) => ({
+                value,
+                label: analyticsOption(value, language),
+              })),
+              [a(16), a(20)],
+            );
+            if (!sort) continue;
             const result = await operator(
               [
                 'history',
@@ -1745,7 +1754,7 @@ export async function onboard() {
                 days || '0',
                 zone || 'UTC',
                 source,
-                'plays',
+                sort,
                 '--json',
               ],
               a(1),

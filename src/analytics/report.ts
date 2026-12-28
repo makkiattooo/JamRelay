@@ -51,9 +51,27 @@ type Rank = {
   measured_plays: number;
   listened_ms: number;
   nominal_ms: number;
+  estimated_plays: number;
+  estimated_listened_ms: number;
   first_at: number;
   last_at: number;
 };
+// Only estimate API records without an export measurement. Missing duration stays unknown.
+function timeFields(r: {
+  plays: number;
+  measured_plays: number;
+  listened_ms: number;
+  estimated_plays: number;
+  estimated_listened_ms: number;
+}) {
+  return {
+    listened_ms: r.measured_plays ? r.listened_ms : null,
+    estimated_listened_ms: r.estimated_plays ? r.estimated_listened_ms : null,
+    total_listened_ms:
+      r.measured_plays + r.estimated_plays ? r.listened_ms + r.estimated_listened_ms : null,
+    unknown_time_plays: r.plays - r.measured_plays - r.estimated_plays,
+  };
+}
 const DAY = 86400000;
 const normalized = (s: string) => s.normalize('NFKC').trim().toLowerCase();
 const date = (n: number | null) => (n === null ? null : new Date(n).toISOString());
@@ -146,11 +164,20 @@ export function listeningReport(f: Options) {
     heat = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
   const monthly = new Map<
     string,
-    { plays: number; new_tracks: number; measured_plays: number; listened_ms: number }
+    {
+      plays: number;
+      new_tracks: number;
+      measured_plays: number;
+      listened_ms: number;
+      estimated_plays: number;
+      estimated_listened_ms: number;
+    }
   >();
   const discovered = new Set<string>();
   let plays = 0,
     measured = 0,
+    estimated = 0,
+    estimatedMs = 0,
     listened = 0,
     nominal = 0,
     knownDuration = 0,
@@ -167,6 +194,8 @@ export function listeningReport(f: Options) {
         measured_plays: 0,
         listened_ms: 0,
         nominal_ms: 0,
+        estimated_plays: 0,
+        estimated_listened_ms: 0,
         first_at: r.at,
         last_at: r.at,
       };
@@ -177,6 +206,9 @@ export function listeningReport(f: Options) {
     if (r.listened !== null) {
       item.measured_plays++;
       item.listened_ms += r.listened;
+    } else if (r.duration !== null) {
+      item.estimated_plays++;
+      item.estimated_listened_ms += r.duration;
     }
     if (r.duration !== null) item.nominal_ms += r.duration;
   };
@@ -200,6 +232,9 @@ export function listeningReport(f: Options) {
     if (r.listened !== null) {
       measured++;
       listened += r.listened;
+    } else if (r.duration !== null) {
+      estimated++;
+      estimatedMs += r.duration;
     }
     if (r.duration !== null) {
       knownDuration++;
@@ -227,11 +262,16 @@ export function listeningReport(f: Options) {
       new_tracks: 0,
       measured_plays: 0,
       listened_ms: 0,
+      estimated_plays: 0,
+      estimated_listened_ms: 0,
     };
     m.plays++;
     if (r.listened !== null) {
       m.measured_plays++;
       m.listened_ms += r.listened;
+    } else if (r.duration !== null) {
+      m.estimated_plays++;
+      m.estimated_listened_ms += r.duration;
     }
     if ((firstSeen.get(tk) ?? -Infinity) >= start && !discovered.has(tk)) {
       discovered.add(tk);
@@ -295,7 +335,9 @@ export function listeningReport(f: Options) {
     : 0;
   const order = [...ranks.values()].sort(
     (a, b) =>
-      (f.sort === 'time' ? b.listened_ms - a.listened_ms : b.plays - a.plays) ||
+      (f.sort === 'time'
+        ? b.listened_ms + b.estimated_listened_ms - (a.listened_ms + a.estimated_listened_ms)
+        : b.plays - a.plays) ||
       b.plays - a.plays ||
       b.last_at - a.last_at ||
       a.id.localeCompare(b.id),
@@ -323,7 +365,8 @@ export function listeningReport(f: Options) {
     },
     group_by: group,
     time_zone: f.timeZone ?? 'UTC',
-    measurement: 'listened_ms_is_export_only_nominal_ms_is_not_listening_time',
+    measurement:
+      'listened_ms_is_export_only; estimated_listened_ms_assumes_full_track_for_api_records; total_listened_ms_combines_available_values',
     coverage: {
       history: historyCoverage(f.connectionId),
       imported: importCoverage(f.connectionId),
@@ -337,6 +380,10 @@ export function listeningReport(f: Options) {
       imported_records: imported,
       measured_plays: measured,
       listened_ms: measured ? listened : null,
+      estimated_plays: estimated,
+      estimated_listened_ms: estimated ? estimatedMs : null,
+      total_listened_ms: measured + estimated ? listened + estimatedMs : null,
+      unknown_time_plays: plays - measured - estimated,
       nominal_duration_ms: knownDuration ? nominal : null,
       known_duration_records: knownDuration,
       unique_tracks: tracks.size,
@@ -371,14 +418,14 @@ export function listeningReport(f: Options) {
       weekday_order: 'Monday_to_Sunday',
       monthly: [...monthly]
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([month, value]) => ({ month, ...value })),
+        .map(([month, value]) => ({ month, ...value, ...timeFields(value) })),
     },
     total: order.length,
     items: order.slice(offset, offset + limit).map((r) => ({
       ...r,
       first_at: date(r.first_at),
       last_at: date(r.last_at),
-      listened_ms: r.measured_plays ? r.listened_ms : null,
+      ...timeFields(r),
     })),
     ...(offset + limit < order.length ? { next_offset: offset + limit } : {}),
   };
