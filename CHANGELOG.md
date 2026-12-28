@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.1 — 2026-12-28
+
+- Resolve legacy name-only artist credits against unambiguous account-scoped artist IDs in analytics, including existing history, collaborations and unique artist counts. Distinct artists with the same name stay separate; no history rewrite or reimport is needed.
+- Keep successful internal JSON responses out of the management TUI; display the formatted report once and preserve error output.
+
 ## 2.5.0 — 2026-12-28
 
 - One-command installer for Windows, Linux and macOS (`install.ps1`, `install.sh`): finds, updates, repairs and rolls back an existing installation, installs with Docker or Node.js without administrator rights, works offline and verifies signature, size and SHA-256. Uninstallers keep data unless asked twice.

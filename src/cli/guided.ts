@@ -1460,7 +1460,8 @@ export async function onboard() {
     } finally {
       stop();
     }
-    showPanel(title, output || w('noData'));
+    // JSON is an internal transport for callers that render their own report.
+    if (code !== 0 || !args.includes('--json')) showPanel(title, output || w('noData'));
     return { code, output };
   };
   const runInfo = async () => {
@@ -1699,7 +1700,7 @@ export async function onboard() {
                 await pause();
               }
             }
-          }
+          } else await pause();
         }
       } else if (action === 'network') {
         await connectivity.configureConnectivity();

@@ -149,6 +149,67 @@ describe('local listening analytics', () => {
     expect(() => importSpotifyHistory('other', [row('x', 0)])).toThrow('INVALID_IMPORT_ACCOUNT');
     expect(listeningReport({ connectionId: 'other', source: 'imported' }).summary.plays).toBe(0);
   });
+  it('resolves old featured artist names without rewriting history or double-counting credits', async () => {
+    await harness();
+    recordPlays(target, [
+      play('known', start),
+      play('legacy', start + 1000),
+      play('duplicate-credit', start + 2000),
+    ]);
+    const update = getDatabase().prepare(
+      'UPDATE listening_events SET evidence_json=? WHERE provider_track_id=?',
+    );
+    update.run(JSON.stringify({ artists: ['Artist', 'Guest'] }), 'legacy');
+    update.run(
+      JSON.stringify({
+        artistCredits: [
+          { id: 'artist', name: 'Artist' },
+          { id: 'guest', name: 'Guest' },
+          { name: ' guest ' },
+        ],
+      }),
+      'duplicate-credit',
+    );
+    const options = { connectionId: account, since: start + 1000, group: 'artist' as const };
+    const before = getDatabase().prepare('SELECT * FROM listening_events ORDER BY id').all();
+    const report = listeningReport(options);
+    expect(report.summary).toMatchObject({ plays: 2, unique_artists: 2 });
+    expect(report.items).toHaveLength(2);
+    expect(report.items.find((r) => r.id === 'id:guest')).toMatchObject({
+      plays: 2,
+      estimated_listened_ms: 360000,
+    });
+    expect(listeningReport({ ...options, group: 'artist_pair' }).items).toMatchObject([
+      { plays: 2 },
+    ]);
+    expect(listeningReport({ ...options, artistCredit: 'primary' }).items).toMatchObject([
+      { id: 'id:artist', plays: 2 },
+    ]);
+    expect(getDatabase().prepare('SELECT * FROM listening_events ORDER BY id').all()).toEqual(
+      before,
+    );
+  });
+  it('does not merge ambiguous names or resolve identities using other accounts', async () => {
+    await harness();
+    const unknown = play('legacy', start + 1000);
+    unknown.track.artists = [
+      { id: 'artist', name: 'Artist' },
+      { id: '', name: 'Guest' },
+    ];
+    recordPlays(target, [unknown]);
+    recordPlays({ ...target, connectionId: 'other' }, [play('other', start)]);
+    const options = { connectionId: account, group: 'artist' as const };
+    expect(listeningReport(options).items.some((r) => r.id === 'name:guest')).toBe(true);
+    const second = play('second', start + 2000);
+    second.track.artists[1]!.id = 'different-guest';
+    recordPlays(target, [play('known', start), second]);
+    const guests = listeningReport(options).items.filter((r) => r.name === 'Guest');
+    expect(guests.map((r) => r.id).sort()).toEqual([
+      'id:different-guest',
+      'id:guest',
+      'name:guest',
+    ]);
+  });
   it('handles local DST, collaborators, release decades and time windows', async () => {
     await harness();
     recordPlays(target, [

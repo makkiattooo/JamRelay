@@ -150,6 +150,30 @@ export function listeningReport(f: Options) {
     const key = recordKey(r, f.trackGrouping === 'release');
     firstSeen.set(key, Math.min(firstSeen.get(key) ?? Infinity, r.at));
   }
+  // Resolve legacy name-only credits against all account history, including records
+  // outside the report window or suppressed by an authoritative import. Never merge
+  // distinct provider IDs sharing a display name.
+  const artistIdsByName = new Map<string, Set<string>>();
+  for (const row of db
+    .prepare(
+      `SELECT DISTINCT artist,artist_id artistId,evidence_json evidence FROM listening_events
+       WHERE connection_id=? AND event_type='played' AND occurred_at<?`,
+    )
+    .iterate(f.connectionId, end) as Iterable<Parameters<typeof artistCredits>[0]>) {
+    for (const credit of artistCredits(row)) {
+      if (!credit.id || !credit.name.trim()) continue;
+      const key = normalized(credit.name);
+      const ids = artistIdsByName.get(key) ?? new Set<string>();
+      ids.add(credit.id);
+      artistIdsByName.set(key, ids);
+    }
+  }
+  const artistIdentity = (credit: ReturnType<typeof artistCredits>[number]) => {
+    const name = normalized(credit.name);
+    const ids = artistIdsByName.get(name);
+    const id = credit.id || (ids?.size === 1 ? [...ids][0] : undefined);
+    return id ? 'id:' + id : 'name:' + name;
+  };
   const rows = db
     .prepare(
       `SELECT * FROM (${parts.join(' UNION ALL ')}) WHERE at>=? AND at<? ORDER BY at,track_id`,
@@ -246,9 +270,7 @@ export function listeningReport(f: Options) {
     tracks.set(tk, (tracks.get(tk) ?? 0) + 1);
     const cs = [
       ...new Map(
-        credits
-          .filter((c) => c.name.trim())
-          .map((c) => [c.id ? 'id:' + c.id : 'name:' + normalized(c.name), c]),
+        credits.filter((c) => c.name.trim()).map((c) => [artistIdentity(c), c] as const),
       ).entries(),
     ];
     for (const [id] of cs) artists.set(id, (artists.get(id) ?? 0) + 1);

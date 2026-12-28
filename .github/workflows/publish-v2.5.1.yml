@@ -1,0 +1,44 @@
+name: Publish JamRelay v2.5.1
+# One-time release request; only runs when this file is added/changed on main.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v2.5.1.yml']
+permissions:
+  contents: read
+concurrency:
+  group: publish-v2.5.1
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'makkiattooo/JamRelay'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify the requested release and its CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(node -p "require('./package.json').version")" = 2.5.1
+          bash scripts/require-ci.sh "$GITHUB_SHA" ci.yml installers.yml
+      - name: Tag the tested commit and dispatch the existing release workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v2.5.1
+          # Never move an existing tag. If a previous attempt created it, verify it.
+          if target=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
+            test "$target" = "$GITHUB_SHA"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
+          fi
+          # GITHUB_TOKEN pushes do not trigger ordinary push workflows.
+          # Explicitly dispatch the normal signing/publishing pipeline at the tag.
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh workflow run container.yml --ref "$tag"
+          fi
