@@ -173,6 +173,13 @@ export class Machine {
         }
       path = [tools];
     } else if (options.node === false) path = system;
+    else if (!windows) {
+      // Auto mode prefers a working Docker on Linux; these tests are about the native installation.
+      const stubs = join(root, 'stubs');
+      mkdirSync(stubs);
+      writeFileSync(join(stubs, 'docker'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+      path = [stubs, ...path];
+    }
     const env: NodeJS.ProcessEnv = {
       HOME: home,
       USERPROFILE: home,

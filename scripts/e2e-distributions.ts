@@ -2,7 +2,7 @@
 // the pinned Node.js comes from nodejs.org, JamRelay from a test-signed release of this checkout.
 //   node --import tsx scripts/e2e-distributions.ts [--platform linux/arm64] [image ...]
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -65,6 +65,7 @@ try {
     insecureLocalServer: true,
   });
   writeFileSync(join(work, 'inside.sh'), inside);
+  chmodSync(work, 0o755);
   const results = await Promise.all(
     images.map(
       (image) =>

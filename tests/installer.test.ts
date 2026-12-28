@@ -70,7 +70,13 @@ describe('installation', { timeout: 120_000 }, () => {
     expect((await m.cli('--version')).output.trim()).toBe('1.0.0');
     expect(existsSync(m.config)).toBe(true);
     if (windows) expect(m.userPath()).toContain(join(m.installDir, 'bin'));
-    else expect(readFileSync(join(m.home, '.bashrc'), 'utf8')).toContain('.local/bin');
+    else
+      expect(
+        readFileSync(
+          join(m.home, process.platform === 'darwin' ? '.bash_profile' : '.bashrc'),
+          'utf8',
+        ),
+      ).toContain('.local/bin');
 
     // Again: nothing is downloaded besides the manifest, nothing changes.
     release.requests.length = 0;
@@ -89,7 +95,13 @@ describe('installation', { timeout: 120_000 }, () => {
     expect(readFileSync(join(m.data, 'jamrelay.db'), 'utf8')).toBe('listening history');
     expect(readFileSync(m.config, 'utf8')).toContain('secret-key');
     if (windows) expect(m.userPath()).not.toContain('JamRelay\\bin');
-    else expect(readFileSync(join(m.home, '.bashrc'), 'utf8')).not.toContain('jamrelay');
+    else
+      expect(
+        readFileSync(
+          join(m.home, process.platform === 'darwin' ? '.bash_profile' : '.bashrc'),
+          'utf8',
+        ),
+      ).not.toContain('jamrelay');
 
     // A new installation picks the kept settings and data up again.
     const back = await m.run(['--yes']);

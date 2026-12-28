@@ -25,7 +25,7 @@
     "docs:generate": "node --import tsx scripts/generate-docs.ts",
     "docs:check": "node --import tsx scripts/check-docs.ts",
     "release:check": "npm run check",
-    "prepare": "husky",
+    "prepare": "husky || node -e 0",
     "operator": "node --env-file-if-exists=.env --import tsx src/operator.ts",
     "release:backup-key": "node --import tsx scripts/backup-release-key.ts",
     "release:sign": "node --import tsx scripts/sign-release.ts",

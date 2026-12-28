@@ -190,6 +190,16 @@ describe('data folder of a new installation', () => {
   });
 });
 
+// npm 10 runs "prepare" when it packs an installed directory, even with --ignore-scripts.
+it('can pack an installed program, which has no development tools', async () => {
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ name: 'x', version: '1.0.0', scripts: { prepare: scripts.prepare } }),
+  );
+  await run('npm', ['run', 'prepare', '--prefix', root]);
+}, 60_000);
+
 it('tells the container which port the host publishes', () => {
   const text = composeFile('image');
   expect(text).toContain("JAMRELAY_HOST_PORT: '${JAMRELAY_PORT:-5267}'");
