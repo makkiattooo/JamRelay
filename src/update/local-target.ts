@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -111,7 +111,8 @@ export class LocalTarget implements UpdateTarget {
     const packed = (
       await this.run('npm', [
         'pack',
-        this.deployment.packageRoot,
+        // Through a symbolic link npm leaves the bundled dependencies out of the package.
+        realpathSync(this.deployment.packageRoot),
         '--pack-destination',
         directory,
         '--ignore-scripts',

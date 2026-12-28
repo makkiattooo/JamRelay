@@ -7,7 +7,15 @@
 // address of a local server. Home directory, PATH entries and data are temporary.
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
@@ -18,7 +26,8 @@ if (mode !== 'native' && mode !== 'docker')
   throw new Error('Usage: e2e-installer.ts native|docker');
 const image = 'localhost:5000/jamrelay-installer-e2e';
 const [first, second] = ['90.0.0', '90.1.0'];
-const work = mkdtempSync(join(tmpdir(), 'jamrelay-installer-e2e-'));
+// npm leaves bundled dependencies out when it packs through a link, such as /var on macOS.
+const work = realpathSync(mkdtempSync(join(tmpdir(), 'jamrelay-installer-e2e-')));
 
 const sh = (command: string, args: string[], cwd?: string) =>
   execFileSync(command, args, { cwd, stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1e8 })
@@ -115,7 +124,11 @@ try {
   const m = (machine = await Machine.create(release, { image, space: true }));
   if (mode === 'docker') {
     const docker = sh(windows ? 'where' : 'which', ['docker']).split(/\r?\n/)[0]!;
-    m.env.PATH += `${delimiter}${dirname(docker)}`;
+    // Without the stand-in that hides Docker from the other tests.
+    m.env.PATH = [
+      ...m.env.PATH!.split(delimiter).filter((d) => d !== join(m.root, 'stubs')),
+      dirname(docker),
+    ].join(delimiter);
     m.env.DOCKER_CONFIG = process.env.DOCKER_CONFIG ?? join(homedir(), '.docker');
     m.env.JAMRELAY_DIR = join(m.root, 'compose');
   }
