@@ -1,16 +1,19 @@
 name: CI
 
+# Documentation-only changes are checked by the Documentation workflow.
 on:
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
   pull_request:
-  workflow_call:
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,7 +29,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run check
+      - run: npm run docs:generate
+      - run: npm run docs:check
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      # The installer tests run on their own platforms in installers.yml.
+      - run: npx vitest run --maxWorkers=1 --exclude tests/installer.test.ts
+      - run: npm run build
       - run: npm run soak -- 2000
 
   security:
@@ -56,7 +66,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
+      - run: npx vitest run --maxWorkers=1 --exclude tests/installer.test.ts
 
   docker-smoke:
     runs-on: ubuntu-latest
@@ -67,86 +77,3 @@ jobs:
         with:
           node-version: 22
       - run: bash scripts/smoke-docker.sh
-
-  # Upgrades a real 1.2.0 Compose installation with `jamrelay update`, then rolls it back.
-  update-e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    services:
-      registry:
-        image: registry:2
-        ports:
-          - 5000:5000
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: node --import tsx scripts/e2e-update-docker.ts v1.2.0
-
-  # The one-command installers on every platform they claim to support.
-  installer:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-latest }
-          - { os: ubuntu-24.04-arm }
-          - { os: macos-latest }
-          - { os: macos-15-intel }
-          - { os: windows-latest, shell: powershell }
-          - { os: windows-latest, shell: pwsh }
-    name: installer (${{ matrix.os }}${{ matrix.shell && format(', {0}', matrix.shell) }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    env:
-      JAMRELAY_TEST_SHELL: ${{ matrix.shell }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Script syntax
-        if: runner.os == 'Linux'
-        run: |
-          npm run installers:build
-          sudo apt-get install -qqy shellcheck
-          shellcheck --severity=warning dist-release/install.sh dist-release/uninstall.sh
-      - run: npx vitest run tests/installer.test.ts tests/installer-support.test.ts --maxWorkers=1
-      - run: node --import tsx scripts/e2e-installer.ts native
-
-  installer-docker:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    services:
-      registry:
-        image: registry:2
-        ports:
-          - 5000:5000
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: node --import tsx scripts/e2e-installer.ts docker
-
-  # Clean containers without Node.js, as a normal user.
-  installer-distributions:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: node --import tsx scripts/e2e-distributions.ts

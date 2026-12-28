@@ -2,7 +2,6 @@ name: Container release
 on:
   push:
     tags: ['v*']
-    branches: [main]
   workflow_dispatch:
     inputs:
       publish:
@@ -15,37 +14,20 @@ concurrency:
   group: container-release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  plan:
-    runs-on: ubuntu-latest
-    outputs:
-      auto: ${{ steps.plan.outputs.auto }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - id: plan
-        shell: bash
-        run: |
-          auto=false
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
-            version=$(node -p "require('./package.json').version")
-            # One-time, explicitly requested signed release. Future versions still use tags.
-            if [[ "$version" == 2.4.0 ]]; then
-              tags=$(git ls-remote --tags origin "refs/tags/v$version")
-              if [[ -z "$tags" ]]; then auto=true; fi
-            fi
-          fi
-          echo "auto=$auto" >> "$GITHUB_OUTPUT"
-  # A release is only built from a commit that passes every check.
+  # The commit was already tested; a release waits for those results instead of repeating them.
   gate:
-    needs: plan
-    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || needs.plan.outputs.auto == 'true'
-    uses: ./.github/workflows/ci.yml
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
     permissions:
       contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/require-ci.sh "$GITHUB_SHA" ci.yml installers.yml
   image:
-    needs: [gate, plan]
+    needs: gate
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -65,7 +47,7 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@v3
-        if: github.ref_type == 'tag' || inputs.publish || needs.plan.outputs.auto == 'true'
+        if: github.ref_type == 'tag' || inputs.publish
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -84,15 +66,15 @@ jobs:
             org.opencontainers.image.source=https://github.com/makkiattooo/JamRelay
             org.opencontainers.image.licenses=AGPL-3.0-only
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
-          push: ${{ github.ref_type == 'tag' || inputs.publish || needs.plan.outputs.auto == 'true' }}
+          push: ${{ github.ref_type == 'tag' || inputs.publish }}
           tags: ghcr.io/makkiattooo/jamrelay:${{ steps.version.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-  # Signed assets for jamrelay update. Normal tag releases remain drafts; only the
-  # explicitly requested 2.4.0 main-branch release can publish automatically.
+  # Signed assets for jamrelay update and the installers. A signed tag release is published;
+  # without the signing secret it stays a draft to be signed offline.
   release:
-    if: github.ref_type == 'tag' || needs.plan.outputs.auto == 'true'
-    needs: [image, plan]
+    if: github.ref_type == 'tag'
+    needs: image
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -118,33 +100,17 @@ jobs:
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
           DIGEST: ${{ needs.image.outputs.digest }}
-          AUTO_RELEASE: ${{ needs.plan.outputs.auto }}
         run: |
           if [[ -n "$RELEASE_SIGNING_KEY" ]]; then
             npm run release:manifest -- dist-release/*.tgz "$DIGEST"
-          elif [[ "$AUTO_RELEASE" == true ]]; then
-            echo 'Signing secret required for automatic stable publication.'; exit 1
+            (cd dist-release && sha256sum -c SHA256SUMS)
           fi
-      - name: Publish explicitly requested signed 2.4.0
-        if: needs.plan.outputs.auto == 'true'
+      - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test -s dist-release/manifest.json
-          test -s dist-release/manifest.json.sig
-          test -s dist-release/SHA256SUMS
-          test "$(node -p "require('./package.json').version")" = 2.4.0
-          # Never publish an unrelated existing tag or overwrite a release.
-          tags=$(git ls-remote --tags origin refs/tags/v2.4.0)
-          if [[ -n "$tags" ]]; then
-            echo 'v2.4.0 already exists; inspect before publication.'; exit 1
-          fi
-          gh release create v2.4.0 dist-release/* --target "$GITHUB_SHA" --title "JamRelay 2.4.0" --generate-notes --latest
-      - name: Create draft release
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          flags=(--draft --verify-tag --generate-notes)
+          flags=(--verify-tag --generate-notes)
           [[ "$GITHUB_REF_NAME" == *-* ]] && flags+=(--prerelease)
+          # The manifest is only written after its signature matched the trusted key.
+          [[ -s dist-release/manifest.json.sig ]] || flags+=(--draft)
           gh release create "$GITHUB_REF_NAME" dist-release/* "${flags[@]}"

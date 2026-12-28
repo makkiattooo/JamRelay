@@ -32,10 +32,10 @@ Before an image is published, build the command from a checkout: `npm ci && npm 
 
 ## For maintainers {#for-maintainers}
 
-Push a tag `v<version>` matching `package.json`. The workflow tests, builds the multi-platform image and package and creates a **draft**. On the machine holding the signing key:
+Push `main`, then a tag `v<version>` matching `package.json`. The release does not test again: it waits for the successful **CI** and **Installers and updates** runs of that commit, builds the multi-platform image and package, and publishes the signed release. Without the `RELEASE_SIGNING_KEY` secret it creates a **draft**; sign it on the machine holding the key:
 
 ```bash
 git checkout v<version> && npm ci && npm run release:sign -- v<version>
 ```
 
-The command also rebuilds `install.sh`, `install.ps1` and the uninstallers from the tag, refuses a draft whose copies differ, and lists their checksums in the signed manifest. The public addresses are described in [installer endpoints](https://github.com/makkiattooo/JamRelay/blob/main/docs/development/installers.md). Review and publish the draft. Make the container package public once, or hosts cannot pull it. Keep an encrypted copy of the key with `npm run release:backup-key -- <directory>`.
+The command also rebuilds `install.sh`, `install.ps1` and the uninstallers from the tag, refuses a draft whose copies differ, and lists their checksums in the signed manifest. The public addresses are described in [installer endpoints](https://github.com/makkiattooo/JamRelay/blob/main/docs/development/installers.md). Review and publish such a draft. Make the container package public once, or hosts cannot pull it. Keep an encrypted copy of the key with `npm run release:backup-key -- <directory>`.

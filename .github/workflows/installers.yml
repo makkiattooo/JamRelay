@@ -1,0 +1,128 @@
+name: Installers and updates
+
+# The platform matrix: only when installers, updates or packaging change, or by hand.
+# A release needs a successful run for its commit; a version bump always triggers one.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'install/**'
+      - 'scripts/build-installers.ts'
+      - 'scripts/e2e-*.ts'
+      - 'tests/installer*'
+      - 'tests/fixtures/installer*'
+      - 'src/update/**'
+      - 'src/host/**'
+      - 'src/runtime/**'
+      - 'db/migrations/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'Dockerfile'
+      - '.github/workflows/installers.yml'
+  pull_request:
+    paths:
+      - 'install/**'
+      - 'scripts/build-installers.ts'
+      - 'scripts/e2e-*.ts'
+      - 'tests/installer*'
+      - 'tests/fixtures/installer*'
+      - 'src/update/**'
+      - 'src/host/**'
+      - 'src/runtime/**'
+      - 'db/migrations/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'Dockerfile'
+      - '.github/workflows/installers.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Upgrades a real 1.2.0 Compose installation with `jamrelay update`, then rolls it back.
+  update-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      registry:
+        image: registry:2
+        ports:
+          - 5000:5000
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx scripts/e2e-update-docker.ts v1.2.0
+
+  # The one-command installers on every platform they claim to support.
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest }
+          - { os: ubuntu-24.04-arm }
+          - { os: macos-latest }
+          - { os: macos-15-intel }
+          - { os: windows-latest, shell: powershell }
+          - { os: windows-latest, shell: pwsh }
+    name: installer (${{ matrix.os }}${{ matrix.shell && format(', {0}', matrix.shell) }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      JAMRELAY_TEST_SHELL: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Script syntax
+        if: runner.os == 'Linux'
+        run: |
+          npm run installers:build
+          sudo apt-get install -qqy shellcheck
+          shellcheck --severity=warning dist-release/install.sh dist-release/uninstall.sh
+      - run: npx vitest run tests/installer.test.ts tests/installer-support.test.ts --maxWorkers=1
+      - run: node --import tsx scripts/e2e-installer.ts native
+
+  installer-docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      registry:
+        image: registry:2
+        ports:
+          - 5000:5000
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx scripts/e2e-installer.ts docker
+
+  # Clean containers without Node.js, as a normal user.
+  installer-distributions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx scripts/e2e-distributions.ts
