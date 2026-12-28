@@ -26,6 +26,7 @@ services:
     environment:
       JAMRELAY_INSTALL_MODE: docker
       JAMRELAY_DATA_DIR: /data
+      JAMRELAY_HOST_PORT: '\${JAMRELAY_PORT:-5267}'
     ports: ['127.0.0.1:\${JAMRELAY_PORT:-5267}:5267']
     volumes: ['jamrelay-data:/data']
 volumes:
@@ -45,7 +46,8 @@ export async function install(args: string[]) {
     throw new UpdateError('NO_DOCKER', 'Docker with the Compose plugin is required.');
   });
   info(`No JamRelay deployment was found. A new one can be created in ${directory}.`);
-  if (!args.includes('--yes')) {
+  // The one-command installer has already shown the plan and asked.
+  if (!args.includes('--yes') && process.env.JAMRELAY_INSTALLER !== '1') {
     const { promptConfirm } = await import('../cli/tui.js');
     if (!(await promptConfirm('Install JamRelay with Docker here?', 'Yes', 'No', true))) {
       info('Cancelled. Nothing was changed.');
@@ -92,6 +94,11 @@ export async function install(args: string[]) {
     fail('Setup did not finish. The files are kept; run jamrelay setup again to resume.');
     new UpdateStore().saveDeployment(target);
     return code;
+  }
+  if (process.env.JAMRELAY_NO_START === '1') {
+    new UpdateStore().saveDeployment(target);
+    info('The server was not started. Start it with: jamrelay start');
+    return 0;
   }
   step('Starting the server');
   await run('docker', composeArgs(target, 'up', '-d'), { cwd: directory });

@@ -20,6 +20,10 @@ Commencez par `jamrelay doctor` et `jamrelay status` ; avec Docker, également `
 | Erreur Cloudflare 1033                                                  | l’adresse pointe vers un tunnel qui ne tourne pas ou n’existe plus                                                                       |
 | L’assistant voit peu d’outils                                           | définissez `JAMRELAY_TOOLSET=all` et reconnectez                                                                                         |
 | « A previous update did not finish » (mise à jour précédente inachevée) | `jamrelay rollback`                                                                                                                      |
+| « jamrelay » introuvable après l’installation                           | ouvrez un nouveau terminal ou exécutez la ligne `export PATH` affichée par l’installateur                                                |
+| L’installation est endommagée                                           | lancez l’installateur avec `--repair` (`-Repair`) ; données et réglages sont conservés                                                   |
+| « Un autre installateur JamRelay est déjà en cours »                    | attendez qu’il finisse ; après un plantage, relancez simplement l’installateur                                                           |
+| Le port 5267 est utilisé par un autre programme                         | `bash install.sh --port 5300` (`-Port 5300`)                                                                                             |
 
 ## Réglages et langue
 

@@ -22,4 +22,6 @@ Tempo, Tonart und Liedtexte liefert Spotify nicht. Die Werkzeuge, die sie brauch
 
 Namen und Beschreibungen von Playlists und Titeln stammen von anderen Menschen. JamRelay entfernt unsichtbare Zeichen und kürzt sie, aber dein Assistent liest sie trotzdem: Lass zerstörende Berechtigungen ausgeschaltet, wenn du sie nicht brauchst. Eine große Änderung braucht mehrere Anfragen; bricht der Prozess mittendrin ab, gehe zu der davor gespeicherten Version zurück.
 
+Der Installer akzeptiert nur veröffentlichte, mit dem JamRelay-Schlüssel signierte Versionen und sendet nichts über dich. Das Skript selbst schützt nur HTTPS; reicht dir das nicht, [prüfe es vor dem Ausführen](../guide/installation.md).
+
 Melde Sicherheitslücken vertraulich, wie in [SECURITY.md](https://github.com/makkiattooo/JamRelay/blob/main/SECURITY.md) beschrieben.

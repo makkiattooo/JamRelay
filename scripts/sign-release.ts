@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { INSTALLERS } from './build-installers.js';
 
 const tag = process.argv[2];
 if (!tag || !/^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(tag))
@@ -21,7 +22,14 @@ const work = await mkdtemp(join(tmpdir(), 'jamrelay-sign-'));
 try {
   execFileSync(
     'gh',
-    ['release', 'download', tag, '--dir', work, '-p', '*.tgz', '-p', 'image-digest.txt'],
+    [
+      'release',
+      'download',
+      tag,
+      '--dir',
+      work,
+      ...['*.tgz', 'image-digest.txt', ...INSTALLERS].flatMap((name) => ['-p', name]),
+    ],
     { stdio: 'inherit' },
   );
   const archive = (await readdir(work)).find((name) => name.endsWith('.tgz'));
@@ -41,6 +49,10 @@ try {
       },
     },
   );
+  // The installers were rebuilt here from the tagged commit: the draft must hold the same bytes.
+  for (const name of INSTALLERS)
+    if (!(await readFile(join(work, name))).equals(await readFile(join('dist-release', name))))
+      throw new Error(`${name} in the draft was not built from ${tag}. Nothing was uploaded.`);
   execFileSync(
     'gh',
     [

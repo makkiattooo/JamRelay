@@ -77,15 +77,15 @@ Chaque commande commence par `jamrelay`. La page est générée à partir de la 
 
 ## Informations {#information}
 
-| Commande                                         | Rôle                      | Options                                          |
-| ------------------------------------------------ | ------------------------- | ------------------------------------------------ |
-| `jamrelay info`                                  | Détails de l’installation |                                                  |
-| `jamrelay version`                               | Version                   |                                                  |
-| `jamrelay changelog`                             | Notes de version          | `--latest` `--version …` `--refresh` `--offline` |
-| `jamrelay notices [read\|dismiss ID]`            | Annonces du projet        | `--all` `--refresh` `--offline`                  |
-| `jamrelay notifications status\|enable\|disable` | Avis de mise à jour       |                                                  |
-| `jamrelay completion bash\|zsh\|fish`            | Complétion du shell       |                                                  |
-| `jamrelay help [COMMAND]`                        | Aide d’une commande       |                                                  |
+| Commande                                          | Rôle                      | Options                                          |
+| ------------------------------------------------- | ------------------------- | ------------------------------------------------ |
+| `jamrelay info`                                   | Détails de l’installation |                                                  |
+| `jamrelay version`                                | Version                   |                                                  |
+| `jamrelay changelog`                              | Notes de version          | `--latest` `--version …` `--refresh` `--offline` |
+| `jamrelay notices [read\|dismiss ID]`             | Annonces du projet        | `--all` `--refresh` `--offline`                  |
+| `jamrelay notifications status\|enable\|disable`  | Avis de mise à jour       |                                                  |
+| `jamrelay completion bash\|zsh\|fish\|powershell` | Complétion du shell       |                                                  |
+| `jamrelay help [COMMAND]`                         | Aide d’une commande       |                                                  |
 
 ## Options communes {#global}
 

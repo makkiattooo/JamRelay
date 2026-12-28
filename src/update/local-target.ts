@@ -1,8 +1,9 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import semver from 'semver';
+import { backgroundPid, processAlive, stopProcess } from '../runtime/background.js';
 import { lockInstallation, readSettings } from '../runtime/installation.js';
 import { UpdateError } from './errors.js';
 import type { Run } from './exec.js';
@@ -18,6 +19,8 @@ type Local = Extract<Deployment, { type: 'npm' | 'source' }>;
  */
 export class LocalTarget implements UpdateTarget {
   readonly type;
+  /** The server that `jamrelay setup` or `restart` started was stopped for this update. */
+  private stoppedBackground = false;
   constructor(
     private readonly deployment: Local,
     private readonly run: Run,
@@ -67,6 +70,7 @@ export class LocalTarget implements UpdateTarget {
 
   async stop() {
     if (this.deployment.stopCommand) await this.command(this.deployment.stopCommand);
+    else await this.stopBackground();
     try {
       (await lockInstallation(this.deployment.configPath, 40_000))();
     } catch {
@@ -75,6 +79,19 @@ export class LocalTarget implements UpdateTarget {
         'JamRelay is still running. Stop it first, or register stop and start commands.',
       );
     }
+  }
+
+  /** Without registered commands, the built-in background server is stopped and started again. */
+  private async stopBackground() {
+    const data = this.deployment.dataDirectory;
+    const pid = backgroundPid(data);
+    if (!pid || !processAlive(pid)) return;
+    // The number may have been reused after a crash: only a held lock proves it is JamRelay.
+    const free = await lockInstallation(this.deployment.configPath).then(
+      (unlock) => (unlock(), true),
+      () => false,
+    );
+    if (!free) this.stoppedBackground = (await stopProcess(pid, data)) || this.stoppedBackground;
   }
 
   async backup(directory: string) {
@@ -107,7 +124,16 @@ export class LocalTarget implements UpdateTarget {
   }
 
   private async install(tarball: string) {
-    await this.run('npm', ['install', '-g', tarball]);
+    // The directory this program runs from, which need not be the npm prefix of this shell.
+    const modules = dirname(this.deployment.packageRoot);
+    const prefix =
+      process.platform === 'win32'
+        ? dirname(modules)
+        : basename(dirname(modules)) === 'lib'
+          ? resolve(modules, '../..')
+          : undefined;
+    const known = prefix && basename(modules) === 'node_modules';
+    await this.run('npm', ['install', '-g', ...(known ? ['--prefix', prefix] : []), tarball]);
   }
 
   private async checkout(reference: string) {
@@ -175,6 +201,13 @@ export class LocalTarget implements UpdateTarget {
 
   async start() {
     if (this.deployment.startCommand) await this.command(this.deployment.startCommand);
+    else if (this.stoppedBackground)
+      // Fails unless the server becomes healthy, which makes the engine roll back.
+      await this.run(
+        process.execPath,
+        [join(this.deployment.packageRoot, 'dist', 'cli.js'), 'restart'],
+        { env: { ...process.env, JAMRELAY_CONFIG_PATH: this.deployment.configPath } },
+      );
   }
 
   async verify(version: string) {

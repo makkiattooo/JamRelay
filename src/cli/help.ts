@@ -120,7 +120,9 @@ ${flags
   COMPREPLY=($(compgen -W "$options" -- "$current"))
 }
 complete -F _jamrelay jamrelay`;
-    return shell === 'bash' ? body : `autoload -U +X bashcompinit && bashcompinit\n${body}`;
+    return shell === 'bash'
+      ? body
+      : `autoload -Uz compinit bashcompinit\n(( $+functions[compdef] )) || compinit\nbashcompinit\n${body}`;
   }
   if (shell === 'fish')
     return [
@@ -139,5 +141,29 @@ complete -F _jamrelay jamrelay`;
           ),
         ),
     ].join('\n');
+  if (shell === 'powershell') {
+    const words = (values: string[]) => values.map((v) => `'${v.replace(/=$/, '')}'`).join(', ');
+    return `Register-ArgumentCompleter -Native -CommandName 'jamrelay', 'jamrelay.cmd' -ScriptBlock {
+  param($wordToComplete, $commandAst, $cursorPosition)
+  $second = @{
+${second.map((s) => `    '${s.head}' = @(${words(s.words)})`).join('\n')}
+  }
+  $flags = @{
+${flags
+  .filter((c) => !c.name.includes(' '))
+  .map((c) => `    '${c.name}' = @(${words(c.flags!)})`)
+  .join('\n')}
+  }
+  $typed = @($commandAst.CommandElements | Select-Object -Skip 1 | ForEach-Object { "$_" })
+  $position = if ($wordToComplete) { $typed.Count } else { $typed.Count + 1 }
+  $options = if ($position -le 1) { @(${words(heads)}) }
+  elseif ($wordToComplete -like '-*') { @($flags[$typed[0]]) + @('--json', '--quiet', '--yes', '--help') }
+  elseif ($position -eq 2) { @($second[$typed[0]]) }
+  else { @() }
+  $options | Where-Object { $_ -and $_ -like "$wordToComplete*" } | Select-Object -Unique | ForEach-Object {
+    [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+  }
+}`;
+  }
   return undefined;
 }

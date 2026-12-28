@@ -4,45 +4,39 @@ In about fifteen minutes JamRelay runs on your computer and is connected to your
 
 ## What you need
 
-|                                                                                                 |                                                        |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| A computer or server                                                                            | Windows, macOS or Linux, about 200 MB of free memory   |
-| [Docker Desktop](https://www.docker.com/products/docker-desktop/) or Docker Engine with Compose | runs JamRelay for you                                  |
-| [Git](https://git-scm.com/downloads)                                                            | downloads JamRelay                                     |
-| A Spotify account with Premium                                                                  | Spotify requires it for the developer app and playback |
+|                                                                                                 |                                                                          |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| A computer or server                                                                            | Windows, macOS or Linux, about 200 MB of free memory                     |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) or Docker Engine with Compose | runs JamRelay in a container; recommended on servers, optional elsewhere |
+| A Spotify account with Premium                                                                  | Spotify requires it for the developer app and playback                   |
 
 Open a terminal (on Windows: PowerShell) and run the commands one after another.
 
-## 1. Download
+## 1. Install
 
-```bash
-git clone https://github.com/makkiattooo/JamRelay.git
-cd JamRelay
+Windows:
+
+```powershell
+irm https://jamrelay.com/i | iex
 ```
 
-## 2. Set up
+Linux and macOS:
 
 ```bash
-docker compose run --rm -it jamrelay setup
+curl -fsSL https://jamrelay.com/install.sh -o install.sh && bash install.sh
 ```
 
-Pick your language and choose an owner password. It protects approvals, so use one you do not use elsewhere.
+More choices, supported systems and how to check the script first: [Install JamRelay](installation.md). The setup asks for your language and an owner password. It protects approvals, so use one you do not use elsewhere.
 
-## 3. Add your Spotify app
+## 2. Add your Spotify app
 
 Create the app as described in [Connect Spotify](spotify.md), then:
 
 ```bash
-docker compose run --rm -it jamrelay connect provider spotify
+jamrelay connect provider spotify
 ```
 
-## 4. Start
-
-```bash
-docker compose up -d --wait
-```
-
-## 5. Allow JamRelay to use your account
+## 3. Allow JamRelay to use your account
 
 1. Open `http://127.0.0.1:5267/owner/login` and sign in with the owner password.
 2. Open `http://127.0.0.1:5267/auth/providers/spotify/start` and approve.
@@ -50,7 +44,7 @@ docker compose up -d --wait
 Check that it works:
 
 ```bash
-docker compose exec jamrelay node dist/cli.js connections list
+jamrelay connections list
 ```
 
 ## Next

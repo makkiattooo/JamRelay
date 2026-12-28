@@ -1,7 +1,7 @@
 // Release tooling.
 //   npm run release:keygen                      print a new Ed25519 key pair
 //   npm run release:manifest -- <tgz> <digest>  write dist-release/manifest.json and .sig
-// The manifest command reads the private key from RELEASE_SIGNING_KEY and COMMIT from git.
+// The manifest command also builds the one-command installers next to it. It reads the private key from RELEASE_SIGNING_KEY and COMMIT from git.
 import { execFileSync } from 'node:child_process';
 import {
   createHash,
@@ -11,10 +11,13 @@ import {
   sign,
 } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
-import { basename } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import semver from 'semver';
 import { TRUSTED_RELEASE_KEYS } from '../src/update/keys.js';
 import { manifestSchema, verifySignature } from '../src/update/releases.js';
+import { buildInstallers, INSTALLERS } from './build-installers.js';
+
+const sha256 = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 
 const [command, tarball, digest] = process.argv.slice(2);
 
@@ -36,6 +39,23 @@ if (command === 'keygen') {
   const prerelease = String(semver.prerelease(version)?.[0] ?? '');
   const migrations = (await readdir('db/migrations')).filter((name) => name.endsWith('.sql'));
   const archive = await readFile(tarball);
+  // Relative names: GNU tar takes "C:" for a remote host.
+  const content = execFileSync('tar', ['-tzf', basename(tarball)], {
+    cwd: dirname(tarball),
+    maxBuffer: 50_000_000,
+  }).toString();
+  const bundled = Object.keys(pkg.dependencies).every((name) =>
+    content.includes(`package/node_modules/${name}/package.json`),
+  );
+  if (pkg.bundleDependencies && !bundled)
+    throw new Error('The package does not contain its dependencies. Run npm ci, then npm pack.');
+  await buildInstallers('dist-release');
+  const installers = await Promise.all(
+    INSTALLERS.map(async (file) => {
+      const data = await readFile(join('dist-release', file));
+      return { file, sha256: sha256(data), size: data.length };
+    }),
+  );
   const manifest = manifestSchema.parse({
     schemaVersion: 1,
     version,
@@ -49,9 +69,11 @@ if (command === 'keygen') {
     image: { digest },
     npm: {
       file: basename(tarball),
-      sha256: createHash('sha256').update(archive).digest('hex'),
+      sha256: sha256(archive),
       size: archive.length,
+      bundled,
     },
+    installers,
   });
   const raw = Buffer.from(JSON.stringify(manifest, null, 2) + '\n');
   const signature = sign(null, raw, key).toString('base64');
@@ -65,7 +87,9 @@ if (command === 'keygen') {
   await writeFile('dist-release/manifest.json.sig', signature + '\n');
   await writeFile(
     'dist-release/SHA256SUMS',
-    `${manifest.npm.sha256}  ${manifest.npm.file}\n${createHash('sha256').update(raw).digest('hex')}  manifest.json\n`,
+    [manifest.npm, { file: 'manifest.json', sha256: sha256(raw) }, ...installers]
+      .map((item) => `${item.sha256}  ${item.file}\n`)
+      .join(''),
   );
   console.log(`Signed manifest for ${version} (${manifest.channel}).`);
 } else {

@@ -1,0 +1,34 @@
+{
+  "rules": [
+    {
+      "ref": "jamrelay_install_loaders",
+      "description": "JamRelay: /i, /u and /r for PowerShell",
+      "expression": "(http.host in {\"jamrelay.com\" \"www.jamrelay.com\"} and http.request.uri.path in {\"/i\" \"/u\" \"/r\"})",
+      "action": "redirect",
+      "action_parameters": {
+        "from_value": {
+          "status_code": 302,
+          "target_url": {
+            "expression": "concat(\"https://raw.githubusercontent.com/makkiattooo/JamRelay/main/install\", http.request.uri.path, \".txt\")"
+          },
+          "preserve_query_string": false
+        }
+      }
+    },
+    {
+      "ref": "jamrelay_install_scripts",
+      "description": "JamRelay: installer scripts of the latest release",
+      "expression": "(http.host in {\"jamrelay.com\" \"www.jamrelay.com\"} and http.request.uri.path in {\"/install.sh\" \"/install.ps1\" \"/uninstall.sh\" \"/uninstall.ps1\"})",
+      "action": "redirect",
+      "action_parameters": {
+        "from_value": {
+          "status_code": 302,
+          "target_url": {
+            "expression": "concat(\"https://github.com/makkiattooo/JamRelay/releases/latest/download\", http.request.uri.path)"
+          },
+          "preserve_query_string": false
+        }
+      }
+    }
+  ]
+}

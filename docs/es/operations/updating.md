@@ -15,7 +15,9 @@ Antes de sustituir nada, descarga y verifica la versión, detiene el servidor, h
 
 ## Docker
 
-Ejecuta el comando **en el host**, no en el contenedor; JamRelay nunca recibe el socket de Docker. Instala el comando en el host una sola vez (Node.js 22.13 o posterior):
+Ejecuta el comando **en el host**, no en el contenedor; JamRelay nunca recibe el socket de Docker.
+
+El [instalador](../guide/installation.md) prepara este comando. Si el despliegue se hizo sin él, ejecuta el instalador una vez en el host: encuentra el contenedor y añade el comando correspondiente. La forma anterior sigue funcionando (Node.js 22.13 o posterior):
 
 ```bash
 bash scripts/install-host-cli.sh ghcr.io/makkiattooo/jamrelay:<version>

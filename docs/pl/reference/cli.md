@@ -77,15 +77,15 @@ Każda komenda zaczyna się od `jamrelay`. Stronę generuje ta sama lista komend
 
 ## Informacje {#information}
 
-| Komenda                                          | Do czego służy                 | Opcje                                            |
-| ------------------------------------------------ | ------------------------------ | ------------------------------------------------ |
-| `jamrelay info`                                  | Szczegóły instalacji           |                                                  |
-| `jamrelay version`                               | Wersja                         |                                                  |
-| `jamrelay changelog`                             | Lista zmian                    | `--latest` `--version …` `--refresh` `--offline` |
-| `jamrelay notices [read\|dismiss ID]`            | Komunikaty projektu            | `--all` `--refresh` `--offline`                  |
-| `jamrelay notifications status\|enable\|disable` | Powiadomienia o aktualizacjach |                                                  |
-| `jamrelay completion bash\|zsh\|fish`            | Uzupełnianie w powłoce         |                                                  |
-| `jamrelay help [COMMAND]`                        | Pomoc dla komendy              |                                                  |
+| Komenda                                           | Do czego służy                 | Opcje                                            |
+| ------------------------------------------------- | ------------------------------ | ------------------------------------------------ |
+| `jamrelay info`                                   | Szczegóły instalacji           |                                                  |
+| `jamrelay version`                                | Wersja                         |                                                  |
+| `jamrelay changelog`                              | Lista zmian                    | `--latest` `--version …` `--refresh` `--offline` |
+| `jamrelay notices [read\|dismiss ID]`             | Komunikaty projektu            | `--all` `--refresh` `--offline`                  |
+| `jamrelay notifications status\|enable\|disable`  | Powiadomienia o aktualizacjach |                                                  |
+| `jamrelay completion bash\|zsh\|fish\|powershell` | Uzupełnianie w powłoce         |                                                  |
+| `jamrelay help [COMMAND]`                         | Pomoc dla komendy              |                                                  |
 
 ## Opcje wszystkich komend {#global}
 

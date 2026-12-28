@@ -15,7 +15,9 @@ Zanim cokolwiek podmieni, pobiera i weryfikuje wydanie, zatrzymuje serwer, robi 
 
 ## Docker
 
-Uruchamiaj na **hoście**, nie w kontenerze; JamRelay nie dostaje dostępu do Dockera. Polecenie na hoście instalujesz raz (Node.js 22.13 lub nowszy):
+Uruchamiaj na **hoście**, nie w kontenerze; JamRelay nie dostaje dostępu do Dockera.
+
+Polecenie przygotowuje [instalator](../guide/installation.md). Jeśli wdrożenie powstało bez niego, uruchom instalator raz na hoście: znajdzie kontener i doda pasujące polecenie. Starszy sposób nadal działa (Node.js 22.13 lub nowszy):
 
 ```bash
 bash scripts/install-host-cli.sh ghcr.io/makkiattooo/jamrelay:<wersja>

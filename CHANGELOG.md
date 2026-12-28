@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.5.0 — 2026-12-28
 
+- One-command installer for Windows, Linux and macOS (`install.ps1`, `install.sh`): finds, updates, repairs and rolls back an existing installation, installs with Docker or Node.js without administrator rights, works offline and verifies signature, size and SHA-256. Uninstallers keep data unless asked twice.
+- The npm package contains its dependencies, so the release signature covers everything that is installed.
+- `jamrelay update` stops and restarts the background server by itself, checks its health, and updates the directory the program runs from instead of the default npm directory.
+- Setup asks for the data folder of a new local installation; the log and process file now follow it. Shell completion for PowerShell, and a fix for Zsh without `compinit`.
+- `jamrelay setup` with Docker writes the published port into the container settings, so another port gives correct addresses.
 - Listening analytics now report estimated full-track time for API history, measured export time, combined totals and unknown-duration counts separately. Time rankings, CLI and TUI use the available combined time without extra Spotify requests.
 
 ## 2.4.0 — 2026-12-28

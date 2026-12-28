@@ -111,6 +111,7 @@ jobs:
           npm pack --pack-destination dist-release
           npm sbom --sbom-format cyclonedx --omit=dev > dist-release/sbom.cdx.json
           echo "$DIGEST" > dist-release/image-digest.txt
+          npm run installers:build
       # Without the secret the draft stays unsigned; a maintainer signs it offline
       # (docs/operations/updating.md) before publishing. Unsigned releases cannot be installed.
       - name: Sign

@@ -1,19 +1,16 @@
 /** stop, restart and logs for an installation that runs directly with Node.js. */
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fail, info, ok } from '../cli/output.js';
 import { installationPaths } from '../runtime/installation.js';
-import { backgroundPid, readBackgroundLogTail, startInBackground } from '../runtime/background.js';
+import {
+  backgroundPid,
+  processAlive,
+  readBackgroundLogTail,
+  startInBackground,
+  stopProcess,
+} from '../runtime/background.js';
 import { printLines } from './logs.js';
-
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 export async function localService(name: 'stop' | 'restart' | 'logs', args: string[]) {
   const data = installationPaths().data;
@@ -39,7 +36,7 @@ export async function localService(name: 'stop' | 'restart' | 'logs', args: stri
     return 0;
   }
   const pid = backgroundPid();
-  if (!pid || !alive(pid)) {
+  if (!pid || !processAlive(pid)) {
     if (name === 'restart') return start();
     info('No server started by `jamrelay setup` or `restart` is running.');
     info(
@@ -47,14 +44,10 @@ export async function localService(name: 'stop' | 'restart' | 'logs', args: stri
     );
     return 0;
   }
-  process.kill(pid, 'SIGTERM');
-  for (let attempt = 0; attempt < 60 && alive(pid); attempt++)
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  if (alive(pid)) {
+  if (!(await stopProcess(pid, data))) {
     fail(`The server (process ${pid}) did not stop within 30 seconds.`);
     return 1;
   }
-  rmSync(join(data, 'jamrelay.pid'), { force: true });
   ok('JamRelay is stopped.');
   return name === 'restart' ? start() : 0;
 

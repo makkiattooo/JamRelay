@@ -22,4 +22,6 @@ Tempo, key and lyrics are not available from Spotify, so the tools that need the
 
 Titles and descriptions of playlists and tracks come from other people. JamRelay strips invisible characters and shortens them, but your assistant still reads them: keep destructive permissions off unless you need them. A large change takes several requests; if the process dies midway, go back to the version saved before it.
 
+The one-command installer accepts only published releases signed with the JamRelay key and sends nothing about you. The script itself is protected by HTTPS alone; [check it before you run it](../guide/installation.md) if that is not enough.
+
 Report vulnerabilities privately as described in [SECURITY.md](https://github.com/makkiattooo/JamRelay/blob/main/SECURITY.md).

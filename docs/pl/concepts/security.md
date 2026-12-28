@@ -22,4 +22,6 @@ Spotify nie udostępnia tempa, tonacji ani tekstów, więc narzędzia, które ic
 
 Nazwy i opisy playlist oraz utworów piszą inni ludzie. JamRelay usuwa z nich niewidoczne znaki i je skraca, ale asystent nadal je czyta: nie włączaj uprawnień do usuwania bez potrzeby. Duża zmiana to kilka żądań; jeśli proces padnie w połowie, wróć do wersji zapisanej przed zmianą.
 
+Instalator przyjmuje tylko opublikowane wydania podpisane kluczem JamRelay i nic o Tobie nie wysyła. Sam skrypt chroni wyłącznie HTTPS; jeśli to za mało, [sprawdź go przed uruchomieniem](../guide/installation.md).
+
 Luki zgłaszaj prywatnie, jak opisano w [SECURITY.md](https://github.com/makkiattooo/JamRelay/blob/main/SECURITY.md).

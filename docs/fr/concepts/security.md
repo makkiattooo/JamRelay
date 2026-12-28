@@ -22,4 +22,6 @@ Spotify ne fournit ni le tempo, ni la tonalité, ni les paroles : les outils qui
 
 Les titres et les descriptions des playlists et des morceaux viennent d’autres personnes. JamRelay en retire les caractères invisibles et les raccourcit, mais votre assistant les lit quand même : laissez les autorisations destructrices désactivées sauf si vous en avez besoin. Un grand changement demande plusieurs requêtes ; si le processus s’arrête en cours de route, revenez à la version enregistrée avant ce changement.
 
+L’installateur n’accepte que des versions publiées et signées avec la clé JamRelay et n’envoie rien sur vous. Le script lui-même n’est protégé que par HTTPS ; si cela ne suffit pas, [vérifiez-le avant de l’exécuter](../guide/installation.md).
+
 Signalez les vulnérabilités en privé, comme décrit dans [SECURITY.md](https://github.com/makkiattooo/JamRelay/blob/main/SECURITY.md).

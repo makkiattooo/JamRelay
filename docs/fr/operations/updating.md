@@ -15,7 +15,9 @@ Avant de remplacer quoi que ce soit, la commande télécharge et vérifie la ver
 
 ## Docker
 
-Exécutez la commande **sur la machine hôte**, pas dans le conteneur ; JamRelay n’a jamais accès au socket Docker. Installez la commande sur l’hôte une seule fois (Node.js 22.13 ou plus récent) :
+Exécutez la commande **sur la machine hôte**, pas dans le conteneur ; JamRelay n’a jamais accès au socket Docker.
+
+L’[installateur](../guide/installation.md) met cette commande en place. Pour un déploiement fait sans lui, lancez-le une fois sur l’hôte : il trouve le conteneur et ajoute la commande correspondante. L’ancienne méthode reste valable (Node.js 22.13 ou plus récent) :
 
 ```bash
 bash scripts/install-host-cli.sh ghcr.io/makkiattooo/jamrelay:<version>

@@ -6,23 +6,27 @@
 
 Your own server that lets ChatGPT, Claude and other MCP assistants search Spotify, build playlists and control playback.
 
-[**Documentation**](https://makkiattooo.github.io/JamRelay/) · [Quick start](docs/guide/quick-start.md) · [What to ask for](docs/guide/examples.md) · [Tools](docs/reference/tools.md)
+[**Documentation**](https://makkiattooo.github.io/JamRelay/) · [Install](docs/guide/installation.md) · [Quick start](docs/guide/quick-start.md) · [What to ask for](docs/guide/examples.md) · [Tools](docs/reference/tools.md)
 
 [Polski](docs/pl/guide/quick-start.md) · [Deutsch](docs/de/guide/quick-start.md) · [Español](docs/es/guide/quick-start.md) · [Français](docs/fr/guide/quick-start.md)
 
 ## Quick start
 
-You need Docker, Git and a Spotify Premium account.
+Windows (PowerShell):
 
-```bash
-git clone https://github.com/makkiattooo/JamRelay.git
-cd JamRelay
-docker compose run --rm -it jamrelay setup
-docker compose run --rm -it jamrelay connect provider spotify
-docker compose up -d --wait
+```powershell
+irm https://jamrelay.com/i | iex
 ```
 
-Then [approve Spotify access](docs/guide/spotify.md) and [connect your assistant](docs/guide/clients.md).
+Linux and macOS:
+
+```bash
+curl -fsSL https://jamrelay.com/install.sh -o install.sh && bash install.sh
+```
+
+The installer verifies the signed release, asks before it changes anything and starts JamRelay on this computer. Run it again to update or repair. See [all options, supported systems and how to check the script first](docs/guide/installation.md), or [install manually with Docker Compose](docs/guide/installation.md#manual-installation).
+
+You also need a Spotify Premium account: [approve Spotify access](docs/guide/spotify.md) and [connect your assistant](docs/guide/clients.md).
 
 ## What you get
 

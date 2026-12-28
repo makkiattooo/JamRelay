@@ -15,7 +15,9 @@ Before replacing anything it downloads and verifies the release, stops the serve
 
 ## Docker
 
-Run the command **on the host**, not in the container; JamRelay never gets the Docker socket. Install the host command once (Node.js 22.13 or later):
+Run the command **on the host**, not in the container; JamRelay never gets the Docker socket.
+
+The [installer](../guide/installation.md) sets this command up. For a deployment made without it, run the installer once on the host: it finds the container and adds the matching command. The older way still works (Node.js 22.13 or later):
 
 ```bash
 bash scripts/install-host-cli.sh ghcr.io/makkiattooo/jamrelay:<version>
@@ -36,4 +38,4 @@ Push a tag `v<version>` matching `package.json`. The workflow tests, builds the 
 git checkout v<version> && npm ci && npm run release:sign -- v<version>
 ```
 
-Review and publish the draft. Make the container package public once, or hosts cannot pull it. Keep an encrypted copy of the key with `npm run release:backup-key -- <directory>`.
+The command also rebuilds `install.sh`, `install.ps1` and the uninstallers from the tag, refuses a draft whose copies differ, and lists their checksums in the signed manifest. The public addresses are described in [installer endpoints](https://github.com/makkiattooo/JamRelay/blob/main/docs/development/installers.md). Review and publish the draft. Make the container package public once, or hosts cannot pull it. Keep an encrypted copy of the key with `npm run release:backup-key -- <directory>`.

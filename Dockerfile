@@ -4,7 +4,9 @@ COPY package*.json ./
 RUN npm ci --ignore-scripts
 COPY tsconfig.json ./
 COPY src ./src
-RUN npm run build && npm prune --omit=dev --ignore-scripts
+# The .bin links are unused, and copying links out of the image needs special rights on Windows.
+RUN npm run build && npm prune --omit=dev --ignore-scripts \
+  && find node_modules -type d -name .bin -prune -exec rm -rf {} +
 COPY db/migrations ./db/migrations
 COPY assets ./assets
 COPY CHANGELOG.md LICENSE LICENSING.md README.md ./

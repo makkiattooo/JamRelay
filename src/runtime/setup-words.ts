@@ -194,6 +194,20 @@ export const phrases = {
     'Préparation de la base et enregistrement',
     'Preparando la base y guardando',
   ),
+  dataFolder: p(
+    'Data folder',
+    'Katalog danych',
+    'Datenverzeichnis',
+    'Dossier de données',
+    'Carpeta de datos',
+  ),
+  invalidFolder: p(
+    'Use a full path to a folder you can write to, without JamRelay data in it.',
+    'Podaj pełną ścieżkę do katalogu z prawem zapisu, bez danych JamRelay.',
+    'Vollständigen Pfad zu einem beschreibbaren Ordner ohne JamRelay-Daten angeben.',
+    'Indiquez le chemin complet d’un dossier accessible en écriture, sans données JamRelay.',
+    'Indique la ruta completa de una carpeta con permiso de escritura y sin datos de JamRelay.',
+  ),
   invalidPort: p(
     'Enter a port between 1 and 65535.',
     'Podaj port od 1 do 65535.',

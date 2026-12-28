@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { localBaseUrl } from '../config.js';
 import { installationPaths, readSettings } from './installation.js';
@@ -64,10 +64,29 @@ export function readBackgroundLogTail(log: string, lines = 12) {
   }
 }
 
-/** The process `startInBackground` last started, if it recorded one. */
-export function backgroundPid() {
+export const processAlive = (pid: number) => {
   try {
-    const pid = Number(readFileSync(join(installationPaths().data, 'jamrelay.pid'), 'utf8'));
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Asks a background server to finish; false when it is still there after 30 seconds. */
+export async function stopProcess(pid: number, data = installationPaths().data) {
+  process.kill(pid, 'SIGTERM');
+  for (let attempt = 0; attempt < 60 && processAlive(pid); attempt++)
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  if (processAlive(pid)) return false;
+  rmSync(join(data, 'jamrelay.pid'), { force: true });
+  return true;
+}
+
+/** The process `startInBackground` last started, if it recorded one. */
+export function backgroundPid(data = installationPaths().data) {
+  try {
+    const pid = Number(readFileSync(join(data, 'jamrelay.pid'), 'utf8'));
     return Number.isSafeInteger(pid) && pid > 1 ? pid : undefined;
   } catch {
     return undefined;

@@ -29,7 +29,14 @@ export const manifestSchema = z.object({
     file: z.string().regex(/^[a-zA-Z0-9._-]+\.tgz$/),
     sha256,
     size: z.number().int().positive(),
+    /** The package contains its dependencies, so the signature covers everything installed. */
+    bundled: z.boolean().optional(),
   }),
+  /** The one-command installers published with this release. */
+  installers: z
+    .array(z.object({ file: z.string().max(100), sha256, size: z.number().int().positive() }))
+    .max(20)
+    .optional(),
 });
 export type Manifest = z.infer<typeof manifestSchema>;
 

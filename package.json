@@ -1,6 +1,6 @@
 {
   "name": "jamrelay",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Self-hosted provider-neutral MCP server for music automation across multiple providers.",
   "type": "module",
   "license": "AGPL-3.0-only",
@@ -30,6 +30,7 @@
     "release:backup-key": "node --import tsx scripts/backup-release-key.ts",
     "release:sign": "node --import tsx scripts/sign-release.ts",
     "release:keygen": "node --import tsx scripts/release.ts keygen",
+    "installers:build": "node --import tsx scripts/build-installers.ts",
     "release:manifest": "node --import tsx scripts/release.ts manifest",
     "soak": "node --expose-gc --import tsx scripts/soak.ts",
     "smoke:local": "node --import tsx scripts/smoke-local.ts",
@@ -62,6 +63,7 @@
   "bin": {
     "jamrelay": "dist/cli.js"
   },
+  "bundleDependencies": true,
   "files": [
     "dist/",
     "db/migrations/*.sql",

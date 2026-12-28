@@ -1,6 +1,6 @@
 import { hashOwnerPassword, passwordProblem, validPasswordHash } from '../mcp/owner-password.js';
 import { randomBytes } from 'node:crypto';
-import { existsSync, accessSync, constants, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, accessSync, constants, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { dirname, resolve, isAbsolute, join } from 'node:path';
 import { createServer, isIP } from 'node:net';
 import { isContainer } from '../cli/browser.js';
@@ -156,7 +156,33 @@ type Wizard = {
   hints: boolean;
   channel: 'stable' | 'beta' | 'nightly';
   advanced: boolean;
+  /** Only a new local installation chooses where its data goes; existing data never moves. */
+  chooseData: boolean;
 };
+
+const DATA_FILES = {
+  JAMRELAY_DB_PATH: 'jamrelay.db',
+  PROVIDER_CREDENTIAL_STORE_PATH: 'provider-credentials.json',
+  MCP_OAUTH_STORE_PATH: 'mcp-oauth.json',
+  MCP_OAUTH_CLIENTS_PATH: 'mcp-oauth-clients.json',
+};
+
+export function useDataDirectory(settings: Record<string, string>, directory: string) {
+  if (!isAbsolute(directory) || /["\r\n]/.test(directory)) return false;
+  if (existsSync(directory) && !statSync(directory).isDirectory()) return false;
+  const files = Object.values(DATA_FILES).map((file) => join(directory, file));
+  if (directory !== settings.JAMRELAY_DATA_DIR && files.some((file) => existsSync(file)))
+    return false;
+  try {
+    writable(directory);
+  } catch {
+    return false;
+  }
+  settings.JAMRELAY_DATA_DIR = resolve(directory);
+  for (const [key, file] of Object.entries(DATA_FILES))
+    settings[key] = join(settings.JAMRELAY_DATA_DIR, file);
+  return true;
+}
 
 /** A menu whose Esc (and "Back" entry) returns to the previous step. */
 async function choose<T extends string>(
@@ -178,7 +204,7 @@ async function addressStep(w: Wizard): Promise<Outcome> {
   for (;;) {
     showPanel(
       word('address'),
-      `${word('publicUrl')}: ${settings.PUBLIC_BASE_URL}\n${word('port')}: ${settings.PORT}\n${word('bind')}: ${settings.HOST}\n${word('proxy')}: ${settings.TRUST_PROXY}`,
+      `${word('publicUrl')}: ${settings.PUBLIC_BASE_URL}\n${word('port')}: ${settings.PORT}\n${word('bind')}: ${settings.HOST}\n${word('proxy')}: ${settings.TRUST_PROXY}\n${word('dataFolder')}: ${settings.JAMRELAY_DATA_DIR}`,
     );
     const action = await choose(word('address'), [
       { value: 'continue', label: word('continue') },
@@ -211,6 +237,16 @@ async function addressStep(w: Wizard): Promise<Outcome> {
         break;
       }
       problem = word('invalidPort');
+    }
+    if (w.chooseData) {
+      problem = undefined;
+      for (;;) {
+        const folder = await promptText(word('dataFolder'), settings.JAMRELAY_DATA_DIR, {
+          error: problem,
+        });
+        if (useDataDirectory(settings, folder)) break;
+        problem = word('invalidFolder');
+      }
     }
     if (w.advanced) {
       settings.HOST = await promptText(word('bind'), settings.HOST);
@@ -494,7 +530,7 @@ export async function setup(nonInteractive = false, reconfigure = false) {
     const legacyProduction = paths.legacy && process.env.NODE_ENV === 'production';
     settings.JAMRELAY_DATA_DIR ||= mode === 'docker' ? '/data' : paths.data;
     settings.JAMRELAY_DATA_DIR = resolve(settings.JAMRELAY_DATA_DIR);
-    const data = settings.JAMRELAY_DATA_DIR;
+    let data = settings.JAMRELAY_DATA_DIR;
     settings.JAMRELAY_DB_PATH = resolve(settings.JAMRELAY_DB_PATH || join(data, 'jamrelay.db'));
     const credentialDir = legacyProduction ? '/data' : data;
     for (const [key, file] of Object.entries({
@@ -526,6 +562,11 @@ export async function setup(nonInteractive = false, reconfigure = false) {
       settings,
       language,
       advanced,
+      chooseData:
+        found.state === 'fresh' &&
+        mode === 'local' &&
+        !paths.legacy &&
+        ![...Object.keys(DATA_FILES), 'JAMRELAY_DATA_DIR'].some((key) => process.env[key]),
       hints: cliState.readState().notifications !== false,
       channel: cliState.readState().channel,
     };
@@ -556,6 +597,7 @@ export async function setup(nonInteractive = false, reconfigure = false) {
       return undefined;
     }
 
+    data = settings.JAMRELAY_DATA_DIR;
     const config = validateSettings(settings);
     for (const path of [
       data,

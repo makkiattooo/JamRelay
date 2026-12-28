@@ -989,11 +989,11 @@ export const operatorRows = [
     'El comando del host se actualizó a la versión en ejecución.',
   ],
   [
-    'Choose a shell: bash, zsh or fish.',
-    'Wybierz powłokę: bash, zsh lub fish.',
-    'Shell wählen: bash, zsh oder fish.',
-    'Choisissez un shell : bash, zsh ou fish.',
-    'Elige un shell: bash, zsh o fish.',
+    'Choose a shell: bash, zsh, fish or powershell.',
+    'Wybierz powłokę: bash, zsh, fish lub powershell.',
+    'Shell wählen: bash, zsh, fish oder powershell.',
+    'Choisissez un shell : bash, zsh, fish ou powershell.',
+    'Elige un shell: bash, zsh, fish o powershell.',
   ],
   [
     'Unexpected argument: {0}',

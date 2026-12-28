@@ -741,7 +741,7 @@ export const COMMANDS: Command[] = [
   {
     name: 'completion',
     group: 'information',
-    usage: 'completion bash|zsh|fish',
+    usage: 'completion bash|zsh|fish|powershell',
     host: true,
     summary: t(
       'Shell completion script',

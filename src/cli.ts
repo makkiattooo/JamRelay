@@ -220,7 +220,7 @@ async function dispatchCli(args: string[]): Promise<number> {
 
   if (command.name === 'completion') {
     const script = completion(operands[0] ?? '');
-    if (!script) return usage(['completion'], 'Choose a shell: bash, zsh or fish.');
+    if (!script) return usage(['completion'], 'Choose a shell: bash, zsh, fish or powershell.');
     console.log(script);
     return 0;
   }
@@ -320,6 +320,7 @@ async function runSetup(reconfigure: boolean, yes: boolean) {
   const canStartHere =
     !reconfigure &&
     !yes &&
+    process.env.JAMRELAY_NO_START !== '1' &&
     configured === undefined &&
     process.env.JAMRELAY_INSTALL_MODE !== 'docker' &&
     !(await import('./cli/browser.js')).isContainer() &&
@@ -328,6 +329,8 @@ async function runSetup(reconfigure: boolean, yes: boolean) {
     const { promptConfirm } = await import('./cli/tui.js');
     if (await promptConfirm(t('Start JamRelay now in the background?'), t('yes'), t('no'), true)) {
       const { startInBackground, readBackgroundLogTail } = await import('./runtime/background.js');
+      // A data directory chosen in the wizard also holds the log and the process number.
+      loadInstallation();
       const started = await startInBackground();
       const details = `${t('Process ID')}: ${started.pid ?? '?'}\n${t('Log file')}: ${started.log}`;
       if (!started.healthy) {
@@ -340,8 +343,9 @@ async function runSetup(reconfigure: boolean, yes: boolean) {
       return 0;
     }
   }
-  // In Docker the host command starts the server itself and reports it.
-  if (process.env.JAMRELAY_INSTALL_MODE === 'docker') return 0;
+  // The Docker host command and the installer start the server themselves and report it.
+  if (process.env.JAMRELAY_INSTALL_MODE === 'docker' || process.env.JAMRELAY_INSTALLER === '1')
+    return 0;
   ok(
     t(
       'Setup is complete. Run jamrelay start to launch the server, then jamrelay onboard to configure network access and open the management menu.',

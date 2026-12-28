@@ -1,0 +1,22 @@
+# JamRelay for Windows: install, update or repair.   irm https://jamrelay.com/i | iex
+# Downloads install.ps1 of the latest published release and runs it.
+# To read and verify it first: https://github.com/makkiattooo/JamRelay/blob/main/docs/guide/installation.md
+& {
+  $ErrorActionPreference = 'Stop'
+  $ProgressPreference = 'SilentlyContinue'
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  $folder = Join-Path ([IO.Path]::GetTempPath()) ('jamrelay-' + [guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Path $folder | Out-Null
+  try {
+    $file = Join-Path $folder 'install.ps1'
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/makkiattooo/JamRelay/releases/latest/download/install.ps1' -OutFile $file
+    $shell = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+    & $shell -NoProfile -ExecutionPolicy Bypass -File $file
+    # The installer changed the PATH of new terminals; this one gets it here.
+    $receipt = Join-Path $env:APPDATA 'JamRelay\install.json'
+    if (Test-Path -LiteralPath $receipt) {
+      $bin = Split-Path (Get-Content -LiteralPath $receipt -Raw -Encoding UTF8 | ConvertFrom-Json).launcher
+      if (($env:Path -split ';') -notcontains $bin) { $env:Path = "$env:Path;$bin" }
+    }
+  } finally { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue }
+}

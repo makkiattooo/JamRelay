@@ -13,6 +13,16 @@ const sections: Array<{ title: Text; items: Array<[page: string, title: Text]> }
         ['Quick start', 'Szybki start', 'Schnellstart', 'Inicio rápido', 'Démarrage rapide'],
       ],
       [
+        'guide/installation',
+        [
+          'Install JamRelay',
+          'Zainstaluj JamRelay',
+          'JamRelay installieren',
+          'Instalar JamRelay',
+          'Installer JamRelay',
+        ],
+      ],
+      [
         'guide/spotify',
         [
           'Connect Spotify',

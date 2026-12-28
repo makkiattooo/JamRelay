@@ -15,7 +15,9 @@ Bevor etwas ersetzt wird, lädt es das Release herunter und überprüft es, stop
 
 ## Docker
 
-Führe den Befehl **auf dem Host** aus, nicht im Container; JamRelay bekommt nie den Docker-Socket. Installiere den Host-Befehl einmal (Node.js 22.13 oder neuer):
+Führe den Befehl **auf dem Host** aus, nicht im Container; JamRelay bekommt nie den Docker-Socket.
+
+Den Befehl richtet der [Installer](../guide/installation.md) ein. Für ein Deployment ohne ihn den Installer einmal auf dem Host ausführen: Er findet den Container und ergänzt den passenden Befehl. Der ältere Weg geht weiterhin (Node.js 22.13 oder neuer):
 
 ```bash
 bash scripts/install-host-cli.sh ghcr.io/makkiattooo/jamrelay:<version>
